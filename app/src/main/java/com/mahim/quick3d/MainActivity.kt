@@ -33,7 +33,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         window.navigationBarColor = Color.rgb(12, 16, 24)
         window.decorView.systemUiVisibility = 0
 
-        Filament.init(this)
+        Filament.init()
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -233,7 +233,6 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
     override fun onDestroy() {
         frameRunning = false
         Choreographer.getInstance().removeFrameCallback(this)
-        if (::modelViewer.isInitialized) modelViewer.destroy()
         super.onDestroy()
     }
 
