@@ -1,4 +1,4 @@
-name: Build Quick 3D Android APK
+name: Build Quick 3D Android APKs
 
 on:
   push:
@@ -59,12 +59,21 @@ jobs:
               with open(base+'/mipmap-anydpi-v26/'+name,'w') as f: f.write(adaptive)
           PY
 
-      - name: Build native Android app
+      - name: Build ABI-specific APKs (ARMv7 + ARM64 only)
         run: gradle --no-daemon :app:assembleDebug
 
-      - name: Upload APK
+      - name: Package both APKs into one ZIP
+        run: |
+          mkdir -p dist
+          find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print
+          cp app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk dist/Quick-3D-ARMv7.apk
+          cp app/build/outputs/apk/debug/app-arm64-v8a-debug.apk dist/Quick-3D-ARM64.apk
+          cd dist
+          zip Quick-3D-ARM-APKs.zip Quick-3D-ARMv7.apk Quick-3D-ARM64.apk
+
+      - name: Upload ARM APK ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: Quick-3D-Android-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: Quick-3D-ARM-APKs
+          path: dist/Quick-3D-ARM-APKs.zip
           if-no-files-found: error
