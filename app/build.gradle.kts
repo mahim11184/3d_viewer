@@ -17,8 +17,19 @@ android {
         applicationId = "com.mahim.quick3d"
         minSdk = 23
         targetSdk = 35
-        versionCode = 2
-        versionName = "2.0-native"
+        versionCode = 3
+        versionName = "2.1-native"
+    }
+
+    // Build only the two Android CPU architectures we support.
+    // Each APK contains one ABI, keeping downloads smaller.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("armeabi-v7a", "arm64-v8a")
+            isUniversalApk = false
+        }
     }
 }
 
