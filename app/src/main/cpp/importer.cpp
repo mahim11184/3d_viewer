@@ -1,5 +1,6 @@
 #include <jni.h>
 #include <assimp/Importer.hpp>
+#include <assimp/scene.h>
 #include <assimp/Exporter.hpp>
 #include <assimp/postprocess.h>
 #include <limits>
