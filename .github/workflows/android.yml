@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'www/**'
+      - 'assets/**'
       - 'package.json'
       - 'capacitor.config.json'
       - '.github/workflows/android.yml'
@@ -124,6 +125,31 @@ jobs:
           add_filter('android.intent.action.VIEW',['android.intent.category.DEFAULT'],types)
           add_filter('android.intent.action.SEND',['android.intent.category.DEFAULT'],types)
           tree.write(p,encoding='utf-8',xml_declaration=True)
+          PY
+      - name: Apply Quick 3D launcher icon
+        run: |
+          python3 -m pip install --quiet cairosvg pillow
+          python3 - <<'PY'
+          import cairosvg, os
+          from PIL import Image
+          from io import BytesIO
+          base='android/app/src/main/res'
+          os.makedirs(base+'/drawable',exist_ok=True)
+          cairosvg.svg2png(url='assets/quick3d-icon-foreground.svg',write_to=base+'/drawable/quick3d_icon_foreground.png',output_width=432,output_height=432)
+          sizes={'mdpi':48,'hdpi':72,'xhdpi':96,'xxhdpi':144,'xxxhdpi':192}
+          for density,size in sizes.items():
+              folder=f'{base}/mipmap-{density}'
+              os.makedirs(folder,exist_ok=True)
+              data=cairosvg.svg2png(url='assets/quick3d-icon.svg',output_width=size,output_height=size)
+              Image.open(BytesIO(data)).save(f'{folder}/ic_launcher.png')
+          os.makedirs(base+'/mipmap-anydpi-v26',exist_ok=True)
+          with open(base+'/mipmap-anydpi-v26/ic_launcher.xml','w') as f:
+              f.write('''<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="#071426"/><foreground android:drawable="@drawable/quick3d_icon_foreground"/></adaptive-icon>''')
+          # Keep round launcher icon consistent too.
+          for density,size in sizes.items():
+              folder=f'{base}/mipmap-{density}'
+              data=cairosvg.svg2png(url='assets/quick3d-icon.svg',output_width=size,output_height=size)
+              Image.open(BytesIO(data)).save(f'{folder}/ic_launcher_round.png')
           PY
       - name: Build debug APK
         working-directory: android
