@@ -17,6 +17,9 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import com.google.android.filament.Filament
+import com.google.android.filament.EntityManager
+import com.google.android.filament.LightManager
+import com.google.android.filament.Skybox
 import com.google.android.filament.utils.ModelViewer
 import com.google.android.filament.utils.Utils
 import java.nio.ByteBuffer
@@ -175,6 +178,29 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         Filament.init()
         Utils.init()
         val viewer = ModelViewer(surfaceView)
+
+        // A soft studio-style background and two directional lights make
+        // model surfaces readable instead of leaving their underside black.
+        viewer.scene.skybox = Skybox.Builder()
+            .color(0.91f, 0.95f, 1.0f, 1.0f)
+            .build(viewer.engine)
+
+        val keyLight = EntityManager.get().create()
+        LightManager.Builder(LightManager.Type.DIRECTIONAL)
+            .color(1.0f, 0.97f, 0.91f)
+            .intensity(70000.0f)
+            .direction(0.0f, -0.7f, -1.0f)
+            .build(viewer.engine, keyLight)
+        viewer.scene.addEntity(keyLight)
+
+        val fillLight = EntityManager.get().create()
+        LightManager.Builder(LightManager.Type.DIRECTIONAL)
+            .color(0.78f, 0.87f, 1.0f)
+            .intensity(28000.0f)
+            .direction(0.0f, 0.65f, 1.0f)
+            .build(viewer.engine, fillLight)
+        viewer.scene.addEntity(fillLight)
+
         modelViewer = viewer
         surfaceView.setOnTouchListener { _, event: MotionEvent ->
             viewer.onTouchEvent(event)
