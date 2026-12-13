@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'app/**'
+      - 'app/**'\n      - 'native/**'
       - 'assets/**'
       - 'build.gradle.kts'
       - 'settings.gradle.kts'
@@ -64,6 +64,9 @@ jobs:
           mkdir -p app/src/main/assets/envs/default_env
           curl -fL --retry 3 https://raw.githubusercontent.com/google/filament/v1.56.0/docs/webgl/default_env/default_env_ibl.ktx -o app/src/main/assets/envs/default_env/default_env_ibl.ktx
           curl -fL --retry 3 https://raw.githubusercontent.com/google/filament/v1.56.0/docs/webgl/default_env/default_env_skybox_tiny.ktx -o app/src/main/assets/envs/default_env/default_env_skybox_tiny.ktx
+
+      - name: Install Android NDK and CMake
+        run: sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
 
       - name: Build one APK (ARMv7 + ARM64 libraries)
         run: gradle --no-daemon :app:assembleDebug
