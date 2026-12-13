@@ -214,8 +214,8 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
                         modelName = name
                         status.text = "Loaded • $name"
                         findHint()?.visibility = View.GONE
-                    } catch (error: Exception) {
-                        status.text = "Could not load model"
+                    } catch (error: Throwable) {
+                        status.text = "Could not start 3D renderer"
                         Toast.makeText(
                             this, error.message ?: "Model loading failed", Toast.LENGTH_LONG
                         ).show()
