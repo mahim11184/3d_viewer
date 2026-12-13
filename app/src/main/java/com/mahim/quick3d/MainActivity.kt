@@ -134,6 +134,8 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         root.addView(header)
 
         // Full toolbar from the reference UI: reset, wireframe, grid, screenshot and fullscreen.
+        var gridOverlayView: View? = null
+        var inspectorView: View? = null
         val toolbar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -159,7 +161,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
             fullscreenEnabled = !fullscreenEnabled
             header.visibility = if (fullscreenEnabled) View.GONE else View.VISIBLE
             toolbar.visibility = if (fullscreenEnabled) View.GONE else View.VISIBLE
-            inspector.visibility = if (fullscreenEnabled) View.GONE else View.VISIBLE
+            inspectorView?.visibility = if (fullscreenEnabled) View.GONE else View.VISIBLE
             status.visibility = if (fullscreenEnabled) View.GONE else View.VISIBLE
         }
         listOf(resetAction, wireAction, gridAction, screenshotAction, fullAction).forEachIndexed { index, button ->
@@ -182,10 +184,11 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         }
         stage.addView(surfaceView, FrameLayout.LayoutParams(-1, -1))
         val gridOverlay = GridOverlay(this).apply { visibility = if (gridEnabled) View.VISIBLE else View.GONE }
+        gridOverlayView = gridOverlay
         stage.addView(gridOverlay, FrameLayout.LayoutParams(-1, -1))
         gridAction.setOnClickListener {
             gridEnabled = !gridEnabled
-            gridOverlay.visibility = if (gridEnabled) View.VISIBLE else View.GONE
+            gridOverlayView?.visibility = if (gridEnabled) View.VISIBLE else View.GONE
             gridAction.text = if (gridEnabled) "▦  GRID ON" else "▦  GRID OFF"
         }
 
@@ -362,7 +365,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         }, LinearLayout.LayoutParams(0, dp(36), 1f).apply { leftMargin = dp(4); rightMargin = dp(4) })
         referenceControls.addView(optionToggle("GRID", gridEnabled) { enabled ->
             gridEnabled = enabled
-            gridOverlay.visibility = if (enabled) View.VISIBLE else View.GONE
+            gridOverlayView?.visibility = if (enabled) View.VISIBLE else View.GONE
         }, LinearLayout.LayoutParams(0, dp(36), 1f).apply { leftMargin = dp(4) })
         inspector.addView(referenceControls)
         root.addView(inspector)
