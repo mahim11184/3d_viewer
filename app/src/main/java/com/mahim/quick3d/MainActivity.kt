@@ -21,7 +21,7 @@ import com.google.android.filament.utils.ModelViewer
 import java.nio.ByteBuffer
 
 class MainActivity : Activity(), Choreographer.FrameCallback {
-    private lateinit var modelViewer: ModelViewer
+    private var modelViewer: ModelViewer? = null
     private lateinit var surfaceView: SurfaceView
     private lateinit var status: TextView
     private var frameRunning = false
@@ -34,8 +34,6 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         window.navigationBarColor = Color.rgb(248, 250, 253)
         window.decorView.systemUiVisibility =
             View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-
-        Filament.init()
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -123,12 +121,6 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         root.addView(footer)
         setContentView(root)
 
-        modelViewer = ModelViewer(surfaceView)
-        surfaceView.setOnTouchListener { _, event: MotionEvent ->
-            modelViewer.onTouchEvent(event)
-            true
-        }
-
         // Handles a model selected from a file manager when Android creates this Activity.
         handleIncomingIntent(intent)
     }
@@ -174,6 +166,25 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         }
     }
 
+
+    // Start Filament only when the user actually opens a model. This keeps the
+    // launcher screen usable on devices where the GPU/native renderer cannot start.
+    private fun getOrCreateViewer(): ModelViewer {
+        modelViewer?.let { return it }
+        Filament.init()
+        val viewer = ModelViewer(surfaceView)
+        modelViewer = viewer
+        surfaceView.setOnTouchListener { _, event: MotionEvent ->
+            viewer.onTouchEvent(event)
+            true
+        }
+        if (!frameRunning) {
+            frameRunning = true
+            Choreographer.getInstance().postFrameCallback(this)
+        }
+        return viewer
+    }
+
     private fun loadModel(uri: Uri) {
         status.text = "Reading model…"
         Thread {
@@ -193,12 +204,13 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
                         val buffer = ByteBuffer.allocateDirect(bytes.size)
                         buffer.put(bytes)
                         buffer.flip()
+                        val viewer = getOrCreateViewer()
                         if (extension == "glb") {
-                            modelViewer.loadModelGlb(buffer)
+                            viewer.loadModelGlb(buffer)
                         } else {
-                            modelViewer.loadModelGltf(buffer) { _ -> null }
+                            viewer.loadModelGltf(buffer) { _ -> null }
                         }
-                        modelViewer.transformToUnitCube()
+                        viewer.transformToUnitCube()
                         modelName = name
                         status.text = "Loaded • $name"
                         findHint()?.visibility = View.GONE
@@ -245,13 +257,21 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
 
     override fun doFrame(frameTimeNanos: Long) {
         if (!frameRunning) return
-        modelViewer.render(frameTimeNanos)
-        Choreographer.getInstance().postFrameCallback(this)
+        try {
+            modelViewer?.render(frameTimeNanos)
+            Choreographer.getInstance().postFrameCallback(this)
+        } catch (error: Throwable) {
+            frameRunning = false
+            runOnUiThread {
+                status.text = "3D engine stopped"
+                Toast.makeText(this, error.message ?: "Rendering failed", Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     override fun onResume() {
         super.onResume()
-        if (::modelViewer.isInitialized && !frameRunning) {
+        if (modelViewer != null && !frameRunning) {
             frameRunning = true
             Choreographer.getInstance().postFrameCallback(this)
         }
