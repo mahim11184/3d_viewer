@@ -37,6 +37,19 @@ main{height:calc(100dvh - 62px);display:grid;grid-template-columns:minmax(0,1fr)
 </aside></main>
 <input id="files" type="file" hidden multiple accept=".glb,.gltf,.obj,.mtl,.fbx,.stl,.ply,.3mf,.dae,.png,.jpg,.jpeg,.webp,.bin">
 <script type="module">
+import { registerPlugin } from '@capacitor/core';
+const OpenModel = registerPlugin('OpenModel');
+function openIncomingModel(payload){
+  if(!payload?.data || !payload?.name) return;
+  try {
+    const raw=atob(payload.data), bytes=new Uint8Array(raw.length);
+    for(let i=0;i<raw.length;i++) bytes[i]=raw.charCodeAt(i);
+    const file=new File([bytes],payload.name,{type:payload.mimeType||'application/octet-stream'});
+    loadFiles([file]);
+  } catch(e) { console.error(e); status('Could not open selected model file'); }
+}
+OpenModel.addListener('modelOpened',openIncomingModel);
+OpenModel.getPendingModel().then(openIncomingModel).catch(()=>{});
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
