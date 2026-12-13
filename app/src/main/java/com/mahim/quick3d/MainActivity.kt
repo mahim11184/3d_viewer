@@ -123,6 +123,22 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
             true
         }
         viewerFrame.tag = emptyHint
+
+        // Android file managers launch the app with ACTION_VIEW and a content:// URI.
+        handleIncomingModelIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingModelIntent(intent)
+    }
+
+    private fun handleIncomingModelIntent(incoming: Intent?) {
+        if (incoming?.action != Intent.ACTION_VIEW) return
+        val uri = incoming.data ?: return
+        // The calling file manager grants temporary read access to this URI.
+        loadModel(uri)
     }
 
     private fun openModelPicker() {
