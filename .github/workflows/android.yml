@@ -68,6 +68,10 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # v3 defaults to the retired `tools` SDK package on older action revisions.
+          # Install only platform-tools; command-line tools are provisioned by the action.
+          packages: 'platform-tools'
 
       - name: Install Android NDK and CMake
         run: sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
