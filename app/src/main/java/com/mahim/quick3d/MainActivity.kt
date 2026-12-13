@@ -182,7 +182,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         // A soft studio-style background and two directional lights make
         // model surfaces readable instead of leaving their underside black.
         viewer.scene.skybox = Skybox.Builder()
-            .color(0.91f, 0.95f, 1.0f, 1.0f)
+            .color(0.94f, 0.97f, 1.0f, 1.0f)
             .build(viewer.engine)
 
         val keyLight = EntityManager.get().create()
@@ -200,6 +200,15 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
             .direction(0.0f, 0.65f, 1.0f)
             .build(viewer.engine, fillLight)
         viewer.scene.addEntity(fillLight)
+
+        // Soft bounce light from below to lift dark underside surfaces.
+        val bounceLight = EntityManager.get().create()
+        LightManager.Builder(LightManager.Type.DIRECTIONAL)
+            .color(0.92f, 0.96f, 1.0f)
+            .intensity(45000.0f)
+            .direction(0.0f, 1.0f, 0.0f)
+            .build(viewer.engine, bounceLight)
+        viewer.scene.addEntity(bounceLight)
 
         modelViewer = viewer
         surfaceView.setOnTouchListener { _, event: MotionEvent ->
