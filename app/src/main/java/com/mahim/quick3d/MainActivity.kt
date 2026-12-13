@@ -5,11 +5,12 @@ import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.view.Choreographer
 import android.view.Gravity
+import android.view.MotionEvent
+import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
-import android.view.Choreographer
-import android.view.SurfaceView
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -31,7 +32,8 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.rgb(248, 250, 253)
         window.navigationBarColor = Color.rgb(248, 250, 253)
-        window.decorView.systemUiVisibility = 0
+        window.decorView.systemUiVisibility =
+            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
 
         Filament.init()
 
@@ -44,19 +46,21 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(20), dp(14), dp(16), dp(14))
-            setBackgroundColor(Color.rgb(255, 255, 255))
+            setBackgroundColor(Color.WHITE)
         }
         val title = TextView(this).apply {
             text = "Quick 3D"
             textSize = 21f
             setTextColor(Color.rgb(23, 32, 51))
-            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
+            typeface = android.graphics.Typeface.create(
+                "sans-serif-medium", android.graphics.Typeface.BOLD
+            )
         }
         header.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val openButton = Button(this).apply {
             text = "Open model"
             isAllCaps = false
-            setTextColor(Color.rgb(23, 32, 51))
+            setTextColor(Color.WHITE)
             setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(8, 145, 178)))
             setOnClickListener { openModelPicker() }
         }
@@ -86,18 +90,19 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         ))
 
         status = TextView(this).apply {
-            text = "Ready • GLB native rendering"
+            text = "Ready • Native GLB viewer"
             textSize = 13f
             setTextColor(Color.rgb(71, 85, 105))
             setPadding(dp(18), dp(12), dp(18), dp(12))
-            setBackgroundColor(Color.rgb(255, 255, 255))
+            setBackgroundColor(Color.WHITE)
         }
         root.addView(status)
+
         val footer = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(dp(10), dp(8), dp(10), dp(8))
-            setBackgroundColor(Color.rgb(255, 255, 255))
+            setBackgroundColor(Color.WHITE)
         }
         val openAgain = Button(this).apply {
             text = "＋  Open file"
@@ -108,8 +113,9 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
             text = "Model info"
             isAllCaps = false
             setOnClickListener {
-                val name = modelName ?: "No model loaded"
-                Toast.makeText(this@MainActivity, name, Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    this@MainActivity, modelName ?: "No model loaded", Toast.LENGTH_SHORT
+                ).show()
             }
         }
         footer.addView(openAgain, LinearLayout.LayoutParams(0, dp(52), 1f))
@@ -118,11 +124,31 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         setContentView(root)
 
         modelViewer = ModelViewer(surfaceView)
-        surfaceView.setOnTouchListener { _, event ->
+        surfaceView.setOnTouchListener { _, event: MotionEvent ->
             modelViewer.onTouchEvent(event)
             true
         }
-        viewerFrame.tag = emptyHint
+
+        // Handles a model selected from a file manager when Android creates this Activity.
+        handleIncomingIntent(intent)
+    }
+
+    override fun onNewIntent(newIntent: Intent) {
+        super.onNewIntent(newIntent)
+        setIntent(newIntent)
+        // Handles a second file opened while Quick 3D is already running.
+        handleIncomingIntent(newIntent)
+    }
+
+    private fun handleIncomingIntent(openIntent: Intent?) {
+        if (openIntent == null) return
+        val uri: Uri? = openIntent.data
+            ?: openIntent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+            ?: if (openIntent.action == Intent.ACTION_SEND) {
+                @Suppress("DEPRECATION")
+                openIntent.getParcelableExtra(Intent.EXTRA_STREAM) as? Uri
+            } else null
+        if (uri != null) loadModel(uri)
     }
 
     private fun openModelPicker() {
@@ -130,18 +156,22 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"
             putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(
-                "model/gltf-binary", "model/gltf+json", "application/octet-stream"
+                "model/gltf-binary",
+                "model/gltf+json",
+                "application/octet-stream",
+                "application/x-glb",
+                "application/x-gltf"
             ))
         }
         startActivityForResult(intent, pickModel)
     }
 
-    @Deprecated("Uses the platform document picker for broad Android compatibility")
+    @Deprecated("Uses the Android document picker for broad device compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != pickModel || resultCode != Activity.RESULT_OK) return
-        val uri = data?.data ?: return
-        loadModel(uri)
+        if (requestCode == pickModel && resultCode == Activity.RESULT_OK) {
+            data?.data?.let(::loadModel)
+        }
     }
 
     private fun loadModel(uri: Uri) {
@@ -149,12 +179,13 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         Thread {
             try {
                 val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: throw IllegalStateException("Could not read selected file")
-                val name = queryDisplayName(uri) ?: "model"
+                    ?: throw IllegalStateException("Android could not read this file")
+                val name = queryDisplayName(uri) ?: "model.glb"
                 val extension = name.substringAfterLast('.', "").lowercase()
                 if (extension != "glb" && extension != "gltf") {
                     throw IllegalArgumentException(
-                        "Native renderer currently supports GLB and embedded-resource GLTF. OBJ, FBX, STL, PLY, 3MF and DAE need native importers."
+                        "This native build currently opens GLB and embedded-resource GLTF. " +
+                        "Other formats need native importers."
                     )
                 }
                 runOnUiThread {
@@ -165,25 +196,25 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
                         if (extension == "glb") {
                             modelViewer.loadModelGlb(buffer)
                         } else {
-                            modelViewer.loadModelGltf(buffer) { resourceUri ->
-                                null
-                            }
+                            modelViewer.loadModelGltf(buffer) { _ -> null }
                         }
                         modelViewer.transformToUnitCube()
                         modelName = name
                         status.text = "Loaded • $name"
-                        val frame = (surfaceView.parent as? ViewGroup)?.parent as? ViewGroup
-                        val hint = findHint()
-                        hint?.visibility = View.GONE
-                    } catch (e: Exception) {
+                        findHint()?.visibility = View.GONE
+                    } catch (error: Exception) {
                         status.text = "Could not load model"
-                        Toast.makeText(this, e.message ?: "Model loading failed", Toast.LENGTH_LONG).show()
+                        Toast.makeText(
+                            this, error.message ?: "Model loading failed", Toast.LENGTH_LONG
+                        ).show()
                     }
                 }
-            } catch (e: Exception) {
+            } catch (error: Exception) {
                 runOnUiThread {
                     status.text = "Unable to open model"
-                    Toast.makeText(this, e.message ?: "Unsupported model", Toast.LENGTH_LONG).show()
+                    Toast.makeText(
+                        this, error.message ?: "Unsupported model", Toast.LENGTH_LONG
+                    ).show()
                 }
             }
         }.start()
@@ -193,9 +224,10 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         val root = findViewById<ViewGroup>(android.R.id.content)
         fun search(view: View): View? {
             if (view is TextView && view.text.toString().startsWith("Your 3D workspace")) return view
-            if (view is ViewGroup) for (i in 0 until view.childCount) {
-                val found = search(view.getChildAt(i))
-                if (found != null) return found
+            if (view is ViewGroup) {
+                for (i in 0 until view.childCount) {
+                    search(view.getChildAt(i))?.let { return it }
+                }
             }
             return null
         }
@@ -203,10 +235,11 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
     }
 
     private fun queryDisplayName(uri: Uri): String? {
-        contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
-            ?.use { cursor ->
-                if (cursor.moveToFirst()) return cursor.getString(0)
-            }
+        contentResolver.query(
+            uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) return cursor.getString(0)
+        }
         return uri.lastPathSegment
     }
 
