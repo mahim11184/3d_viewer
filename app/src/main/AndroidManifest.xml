@@ -7,21 +7,10 @@
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:exported="true"
-            android:launchMode="singleTop"
             android:screenOrientation="unspecified">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-            <!-- Allow file managers to send GLB/GLTF files directly to Quick 3D. -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:mimeType="model/gltf-binary" />
-                <data android:mimeType="application/octet-stream" />
-                <data android:mimeType="application/x-glb" />
-                <data android:mimeType="model/gltf+json" />
             </intent-filter>
         </activity>
     </application>
