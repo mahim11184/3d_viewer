@@ -1,4 +1,4 @@
-name: Build Quick 3D Android APKs
+name: Build Quick 3D Android APK
 
 on:
   push:
@@ -52,28 +52,24 @@ jobs:
               Image.open(BytesIO(data)).save(f'{folder}/ic_launcher_round.png')
           os.makedirs(base+'/values',exist_ok=True)
           with open(base+'/values/quick3d_icon_colors.xml','w') as f:
-              f.write('<resources><color name="quick3d_icon_background">#071426</color></resources>')
+              f.write('<resources><color name="quick3d_icon_background">#F4F8FC</color></resources>')
           os.makedirs(base+'/mipmap-anydpi-v26',exist_ok=True)
           adaptive='<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@color/quick3d_icon_background"/><foreground android:drawable="@drawable/quick3d_icon_foreground"/></adaptive-icon>'
           for name in ['ic_launcher.xml','ic_launcher_round.xml']:
               with open(base+'/mipmap-anydpi-v26/'+name,'w') as f: f.write(adaptive)
           PY
 
-      - name: Build ABI-specific APKs (ARMv7 + ARM64 only)
+      - name: Build one APK (ARMv7 + ARM64 libraries)
         run: gradle --no-daemon :app:assembleDebug
 
-      - name: Package both APKs into one ZIP
+      - name: Prepare single APK artifact
         run: |
           mkdir -p dist
-          find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print
-          cp app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk dist/Quick-3D-ARMv7.apk
-          cp app/build/outputs/apk/debug/app-arm64-v8a-debug.apk dist/Quick-3D-ARM64.apk
-          cd dist
-          zip Quick-3D-ARM-APKs.zip Quick-3D-ARMv7.apk Quick-3D-ARM64.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/Quick-3D.apk
 
-      - name: Upload ARM APK ZIP
+      - name: Upload single APK
         uses: actions/upload-artifact@v4
         with:
-          name: Quick-3D-ARM-APKs
-          path: dist/Quick-3D-ARM-APKs.zip
+          name: Quick-3D-APK
+          path: dist/Quick-3D.apk
           if-no-files-found: error
