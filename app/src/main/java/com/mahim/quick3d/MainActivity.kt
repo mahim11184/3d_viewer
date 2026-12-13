@@ -358,9 +358,8 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
                     ?: throw IllegalStateException("Android could not read this file")
                 val name = queryDisplayName(uri) ?: "model.glb"
                 val extension = name.substringAfterLast('.', "").lowercase()
-                val supported = setOf("glb", "gltf", "fbx", "obj", "ply", "stl", "dae", "3ds", "blend")
-                if (extension !in supported) {
-                    throw IllegalArgumentException("Supported: FBX, OBJ, PLY, STL, DAE, 3DS, BLEND, GLB and GLTF.")
+                if (extension.isBlank()) {
+                    throw IllegalArgumentException("The selected file has no model extension.")
                 }
                 val renderBytes = if (extension == "glb" || extension == "gltf") {
                     bytes
