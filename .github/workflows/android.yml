@@ -142,10 +142,15 @@ jobs:
               os.makedirs(folder,exist_ok=True)
               data=cairosvg.svg2png(url='assets/quick3d-icon.svg',output_width=size,output_height=size)
               Image.open(BytesIO(data)).save(f'{folder}/ic_launcher.png')
+          os.makedirs(base+'/values',exist_ok=True)
+          with open(base+'/values/quick3d_icon_colors.xml','w') as f:
+              f.write('''<resources><color name="quick3d_icon_background">#071426</color></resources>''')
           os.makedirs(base+'/mipmap-anydpi-v26',exist_ok=True)
-          with open(base+'/mipmap-anydpi-v26/ic_launcher.xml','w') as f:
-              f.write('''<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="#071426"/><foreground android:drawable="@drawable/quick3d_icon_foreground"/></adaptive-icon>''')
-          # Keep round launcher icon consistent too.
+          adaptive='''<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@color/quick3d_icon_background"/><foreground android:drawable="@drawable/quick3d_icon_foreground"/></adaptive-icon>'''
+          for icon_name in ['ic_launcher.xml','ic_launcher_round.xml']:
+              with open(base+'/mipmap-anydpi-v26/'+icon_name,'w') as f:
+                  f.write(adaptive)
+          # Keep legacy density icons consistent for older Android versions.
           for density,size in sizes.items():
               folder=f'{base}/mipmap-{density}'
               data=cairosvg.svg2png(url='assets/quick3d-icon.svg',output_width=size,output_height=size)
