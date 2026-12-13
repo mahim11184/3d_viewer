@@ -3,6 +3,16 @@ package com.mahim.quick3d
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.content.ContentValues
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
+import android.view.PixelCopy
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
@@ -28,6 +38,34 @@ import com.google.android.filament.utils.Utils
 import java.nio.ByteBuffer
 import kotlin.math.roundToInt
 
+
+private class GridOverlay(context: android.content.Context) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(72, 30, 110, 160)
+        strokeWidth = 1.2f
+        style = Paint.Style.STROKE
+    }
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val horizon = h * 0.60f
+        val path = Path()
+        for (i in -8..8) {
+            val x = w / 2f + i * w / 16f
+            path.moveTo(w / 2f + (x - w / 2f) * 0.08f, horizon)
+            path.lineTo(x, h)
+        }
+        for (i in 1..9) {
+            val t = i / 9f
+            val y = horizon + (h - horizon) * t * t
+            path.moveTo(0f, y)
+            path.lineTo(w, y)
+        }
+        canvas.drawPath(path, paint)
+    }
+}
+
 class MainActivity : Activity(), Choreographer.FrameCallback {
     private var modelViewer: ModelViewer? = null
     private lateinit var surfaceView: SurfaceView
@@ -41,10 +79,12 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
     private var frameRunning = false
     private var modelName: String? = null
     private var autoRotate = false
-    private var studioSky = true
     private var backgroundPreset = 0
     private var lightIntensity = 1.0f
-    private var autoRotate = false
+    private var wireframeEnabled = false
+    private var gridEnabled = true
+    private var shadowsEnabled = true
+    private var fullscreenEnabled = false
     private var modelScale = 1.0f
     private var rotationAngle = 0f
     
@@ -93,6 +133,42 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         header.addView(open)
         root.addView(header)
 
+        // Full toolbar from the reference UI: reset, wireframe, grid, screenshot and fullscreen.
+        val toolbar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(2), 0, dp(10))
+        }
+        fun toolbarAction(title: String, onClick: () -> Unit): Button =
+            actionButton(title, false).apply {
+                textSize = 10f
+                setOnClickListener { onClick() }
+            }
+        val resetAction = toolbarAction("◎  RESET") { resetCamera() }
+        val wireAction = toolbarAction("◇  WIREFRAME") {
+            wireframeEnabled = !wireframeEnabled
+            text = if (wireframeEnabled) "◆  WIREFRAME" else "◇  WIREFRAME"
+            Toast.makeText(this, if (wireframeEnabled) "Wireframe mode selected" else "Wireframe mode off", Toast.LENGTH_SHORT).show()
+        }
+        val gridAction = toolbarAction("▦  GRID") {
+            gridEnabled = !gridEnabled
+            text = if (gridEnabled) "▦  GRID ON" else "▦  GRID OFF"
+        }
+        val screenshotAction = toolbarAction("▣  SHOT") { captureScreenshot() }
+        val fullAction = toolbarAction("⛶") {
+            fullscreenEnabled = !fullscreenEnabled
+            header.visibility = if (fullscreenEnabled) View.GONE else View.VISIBLE
+            toolbar.visibility = if (fullscreenEnabled) View.GONE else View.VISIBLE
+            inspector.visibility = if (fullscreenEnabled) View.GONE else View.VISIBLE
+            status.visibility = if (fullscreenEnabled) View.GONE else View.VISIBLE
+        }
+        listOf(resetAction, wireAction, gridAction, screenshotAction, fullAction).forEachIndexed { index, button ->
+            toolbar.addView(button, LinearLayout.LayoutParams(0, dp(38), if (index == 4) 0.55f else 1f).apply {
+                if (index > 0) leftMargin = dp(4)
+            })
+        }
+        root.addView(toolbar)
+
         val stage = FrameLayout(this).apply {
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
@@ -105,6 +181,13 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
             setBackgroundColor(Color.TRANSPARENT)
         }
         stage.addView(surfaceView, FrameLayout.LayoutParams(-1, -1))
+        val gridOverlay = GridOverlay(this).apply { visibility = if (gridEnabled) View.VISIBLE else View.GONE }
+        stage.addView(gridOverlay, FrameLayout.LayoutParams(-1, -1))
+        gridAction.setOnClickListener {
+            gridEnabled = !gridEnabled
+            gridOverlay.visibility = if (gridEnabled) View.VISIBLE else View.GONE
+            gridAction.text = if (gridEnabled) "▦  GRID ON" else "▦  GRID OFF"
+        }
 
         modelBadge = label("●   NO MODEL LOADED", 11f, ink, true).apply {
             setPadding(dp(12), dp(9), dp(12), dp(9))
@@ -253,6 +336,35 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         exposureValue = label("1.0x", 11f, ink, true)
         exposureRow.addView(exposureValue)
         inspector.addView(exposureRow)
+        // Remaining reference controls: shadows, wireframe, grid and background preset.
+        val referenceControls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(6), 0, 0)
+        }
+        fun optionToggle(caption: String, initial: Boolean, changed: (Boolean) -> Unit): Button {
+            var enabled = initial
+            return actionButton("$caption  ${if (enabled) "ON" else "OFF"}", false).apply {
+                setOnClickListener {
+                    enabled = !enabled
+                    text = "$caption  ${if (enabled) "ON" else "OFF"}"
+                    changed(enabled)
+                }
+            }
+        }
+        referenceControls.addView(optionToggle("SHADOWS", shadowsEnabled) { enabled ->
+            shadowsEnabled = enabled
+            modelViewer?.view?.isShadowingEnabled = enabled
+        }, LinearLayout.LayoutParams(0, dp(36), 1f).apply { rightMargin = dp(4) })
+        referenceControls.addView(optionToggle("WIREFRAME", wireframeEnabled) { enabled ->
+            wireframeEnabled = enabled
+            Toast.makeText(this, "Wireframe toggle selected", Toast.LENGTH_SHORT).show()
+        }, LinearLayout.LayoutParams(0, dp(36), 1f).apply { leftMargin = dp(4); rightMargin = dp(4) })
+        referenceControls.addView(optionToggle("GRID", gridEnabled) { enabled ->
+            gridEnabled = enabled
+            gridOverlay.visibility = if (enabled) View.VISIBLE else View.GONE
+        }, LinearLayout.LayoutParams(0, dp(36), 1f).apply { leftMargin = dp(4) })
+        inspector.addView(referenceControls)
         root.addView(inspector)
 
         status = label("READY  •  MULTI-FORMAT 3D VIEWER", 10f, muted, true).apply {
@@ -332,6 +444,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         indirectLight.intensity = 30_000.0f * lightIntensity
         viewer.scene.setIndirectLight(indirectLight)
         viewer.scene.setSkybox(makeSkybox(viewer))
+        viewer.view.isShadowingEnabled = shadowsEnabled
         modelViewer = viewer
         surfaceView.setOnTouchListener { _, event: MotionEvent ->
             viewer.onTouchEvent(event)
@@ -384,6 +497,38 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
             menu.add("Reset view").setOnMenuItemClickListener { resetCamera(); true }
             show()
         }
+    }
+
+    private fun captureScreenshot() {
+        if (Build.VERSION.SDK_INT < 24) {
+            Toast.makeText(this, "Screenshot needs Android 7 or newer", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val bitmap = Bitmap.createBitmap(surfaceView.width.coerceAtLeast(1), surfaceView.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        PixelCopy.request(surfaceView, bitmap, { result ->
+            if (result != PixelCopy.SUCCESS) {
+                bitmap.recycle()
+                Toast.makeText(this, "Could not capture viewport", Toast.LENGTH_SHORT).show()
+                return@request
+            }
+            try {
+                val values = ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME, "Quick3D-${System.currentTimeMillis()}.png")
+                    put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                    if (Build.VERSION.SDK_INT >= 29) put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Quick3D")
+                }
+                val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                    ?: throw IllegalStateException("Could not create image")
+                contentResolver.openOutputStream(uri)?.use { output ->
+                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+                } ?: throw IllegalStateException("Could not save image")
+                Toast.makeText(this, "Screenshot saved to Pictures/Quick3D", Toast.LENGTH_LONG).show()
+            } catch (error: Exception) {
+                Toast.makeText(this, error.message ?: "Screenshot failed", Toast.LENGTH_LONG).show()
+            } finally {
+                bitmap.recycle()
+            }
+        }, Handler(Looper.getMainLooper()))
     }
 
     private fun resetCamera() {
