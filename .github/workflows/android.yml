@@ -26,6 +26,105 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Generate Android Capacitor project
         run: npx cap add android
+      - name: Add Android file-open support
+        shell: bash
+        run: |
+          mkdir -p android/app/src/main/java/com/mahim/quick3d
+          cat > android/app/src/main/java/com/mahim/quick3d/MainActivity.java <<'JAVA'
+          package com.mahim.quick3d;
+          import android.content.Intent;
+          import com.getcapacitor.BridgeActivity;
+          public class MainActivity extends BridgeActivity {
+            @Override public void onCreate(android.os.Bundle savedInstanceState) {
+              registerPlugin(OpenModelPlugin.class);
+              super.onCreate(savedInstanceState);
+            }
+            @Override protected void onNewIntent(Intent intent) {
+              super.onNewIntent(intent);
+              setIntent(intent);
+              OpenModelPlugin.notifyModelOpened(this, intent);
+            }
+          }
+          JAVA
+          cat > android/app/src/main/java/com/mahim/quick3d/OpenModelPlugin.java <<'JAVA'
+          package com.mahim.quick3d;
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.util.Base64;
+          import com.getcapacitor.JSObject;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+          import java.io.ByteArrayOutputStream;
+          import java.io.InputStream;
+          import java.io.IOException;
+          @CapacitorPlugin(name = "OpenModel")
+          public class OpenModelPlugin extends Plugin {
+            private static volatile JSObject pending;
+            private static JSObject readIntent(android.content.Context context, Intent intent) throws IOException {
+              if (intent == null) return null;
+              Uri uri = intent.getData();
+              if (uri == null && Intent.ACTION_SEND.equals(intent.getAction())) {
+                Object value = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+                if (value instanceof Uri) uri = (Uri)value;
+              }
+              if (uri == null) return null;
+              String name = "model";
+              try (android.database.Cursor c = context.getContentResolver().query(uri, new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+                if (c != null && c.moveToFirst()) { int i=c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME); if(i>=0) name=c.getString(i); }
+              } catch (Exception ignored) {}
+              if (name == null || name.trim().isEmpty()) name="model";
+              ByteArrayOutputStream out = new ByteArrayOutputStream();
+              try (InputStream in=context.getContentResolver().openInputStream(uri)) {
+                if(in==null) return null;
+                byte[] buffer=new byte[32768]; int n;
+                while((n=in.read(buffer))!=-1) out.write(buffer,0,n);
+              }
+              JSObject result=new JSObject();
+              result.put("name",name);
+              String mime=context.getContentResolver().getType(uri);
+              result.put("mimeType",mime==null?"application/octet-stream":mime);
+              result.put("data",Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP));
+              return result;
+            }
+            public static void notifyModelOpened(MainActivity activity, Intent intent) {
+              try { pending=readIntent(activity,intent); } catch(Exception e) { pending=null; }
+              if(pending!=null) {
+                OpenModelPlugin plugin=activity.getBridge().getPlugin("OpenModel").getInstance();
+                if(plugin!=null) plugin.notifyListeners("modelOpened",pending);
+              }
+            }
+            @PluginMethod public void getPendingModel(PluginCall call) {
+              JSObject result=pending;
+              if(result==null) {
+                try { result=readIntent(getContext(),getActivity().getIntent()); pending=null; }
+                catch(Exception e) { call.reject("Could not read selected file",e); return; }
+              } else pending=null;
+              if(result==null) call.resolve(new JSObject()); else call.resolve(result);
+            }
+          }
+          JAVA
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          p='android/app/src/main/AndroidManifest.xml'
+          ET.register_namespace('android','http://schemas.android.com/apk/res/android')
+          tree=ET.parse(p); root=tree.getroot()
+          ns='{http://schemas.android.com/apk/res/android}'
+          app=root.find('application')
+          activity=next(a for a in app.findall('activity') if a.get(ns+'name')=='.MainActivity')
+          def add_filter(action, categories, types):
+            f=ET.SubElement(activity,'intent-filter')
+            ET.SubElement(f,'action',{ns+'name':action})
+            for c in categories: ET.SubElement(f,'category',{ns+'name':c})
+            for t in types: ET.SubElement(f,'data',{ns+'mimeType':t})
+            ET.SubElement(f,'data',{ns+'scheme':'content'})
+            ET.SubElement(f,'data',{ns+'scheme':'file'})
+          types=['model/gltf-binary','model/gltf+json','model/obj','model/stl','model/ply','model/vnd.collada+xml','application/vnd.ms-3mfdocument','application/octet-stream']
+          add_filter('android.intent.action.VIEW',['android.intent.category.DEFAULT'],types)
+          add_filter('android.intent.action.SEND',['android.intent.category.DEFAULT'],types)
+          tree.write(p,encoding='utf-8',xml_declaration=True)
+          PY
       - name: Build debug APK
         working-directory: android
         run: ./gradlew --no-daemon assembleDebug
