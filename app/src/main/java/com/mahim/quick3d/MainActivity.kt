@@ -44,6 +44,9 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
     private var studioSky = true
     private var backgroundPreset = 0
     private var lightIntensity = 1.0f
+    private var autoRotate = false
+    private var modelScale = 1.0f
+    private var rotationAngle = 0f
     
     private val pickModel = 1201
 
@@ -175,6 +178,53 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
             leftMargin = dp(6)
         })
         inspector.addView(toggles)
+
+        // Scene controls adapted from AI_README/3d_glb_model_viewer (1).kt
+        val sceneOptions = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(8), 0, dp(4))
+        }
+        val autoRotateRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        autoRotateRow.addView(label("Auto rotate", 13f, ink, false), LinearLayout.LayoutParams(0, dp(40), 1f))
+        val autoRotateToggle = Button(this).apply {
+            text = "OFF"
+            isAllCaps = false
+            textSize = 10f
+            setOnClickListener {
+                autoRotate = !autoRotate
+                text = if (autoRotate) "ON" else "OFF"
+            }
+        }
+        autoRotateRow.addView(autoRotateToggle, LinearLayout.LayoutParams(dp(72), dp(36)))
+        sceneOptions.addView(autoRotateRow)
+
+        val scaleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        scaleRow.addView(label("Model scale", 13f, ink, false), LinearLayout.LayoutParams(dp(92), dp(40)))
+        val scaleValue = label("1.0x", 11f, ink, true)
+        val scaleSlider = SeekBar(this).apply {
+            max = 225
+            progress = 75
+            progressTintList = android.content.res.ColorStateList.valueOf(cyan)
+            thumbTintList = android.content.res.ColorStateList.valueOf(cyan)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    modelScale = 0.25f + progress / 100f
+                    scaleValue.text = String.format("%.2fx", modelScale)
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            })
+        }
+        scaleRow.addView(scaleSlider, LinearLayout.LayoutParams(0, dp(38), 1f))
+        scaleRow.addView(scaleValue, LinearLayout.LayoutParams(dp(48), dp(38)))
+        sceneOptions.addView(scaleRow)
+        inspector.addView(sceneOptions)
 
         val exposureRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -337,8 +387,9 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
     }
 
     private fun resetCamera() {
+        modelScale = 1.0f
+        rotationAngle = 0f
         modelViewer?.transformToUnitCube()
-        
     }
 
     private fun readCompressedAsset(assetName: String): ByteBuffer {
@@ -401,6 +452,19 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         try {
             val viewer = modelViewer
             if (viewer != null) {
+                val asset = viewer.asset
+                if (asset != null) {
+                    if (autoRotate) rotationAngle = (rotationAngle + 0.45f) % 360f
+                    val tm = viewer.engine.transformManager
+                    val rootInstance = tm.getInstance(asset.root)
+                    if (rootInstance != 0) {
+                        val transform = FloatArray(16)
+                        android.opengl.Matrix.setIdentityM(transform, 0)
+                        android.opengl.Matrix.scaleM(transform, 0, modelScale, modelScale, modelScale)
+                        android.opengl.Matrix.rotateM(transform, 0, rotationAngle, 0f, 1f, 0f)
+                        tm.setTransform(rootInstance, transform)
+                    }
+                }
                 viewer.render(frameTimeNanos)
             }
             Choreographer.getInstance().postFrameCallback(this)
