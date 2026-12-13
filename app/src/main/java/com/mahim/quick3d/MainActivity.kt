@@ -38,23 +38,23 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
     private lateinit var exposureValue: TextView
     private var frameRunning = false
     private var modelName: String? = null
-    private var autoRotate = true
+    private var autoRotate = false
     private var studioSky = true
     private var lightIntensity = 1.0f
-    private var rotationAngle = 0f
+    
     private val pickModel = 1201
 
-    private val ink = Color.rgb(241, 245, 249)
-    private val muted = Color.rgb(148, 163, 184)
-    private val cyan = Color.rgb(56, 189, 248)
-    private val panel = Color.rgb(19, 26, 42)
-    private val base = Color.rgb(11, 15, 25)
+    private val ink = Color.rgb(15, 23, 42)
+    private val muted = Color.rgb(100, 116, 139)
+    private val cyan = Color.rgb(2, 132, 199)
+    private val panel = Color.rgb(255, 255, 255)
+    private val base = Color.rgb(245, 248, 252)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = base
-        window.navigationBarColor = base
-        window.decorView.systemUiVisibility = 0
+        window.navigationBarColor = Color.WHITE
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         buildStudioUi()
         handleIncomingIntent(intent)
     }
@@ -90,7 +90,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         val stage = FrameLayout(this).apply {
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(30, 41, 59), Color.rgb(9, 13, 22))
+                intArrayOf(Color.rgb(232, 244, 252), Color.rgb(248, 250, 252))
             ).apply { cornerRadius = dp(24).toFloat(); setStroke(dp(1), 0x22FFFFFF) }
             clipToOutline = true
         }
@@ -102,7 +102,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
 
         modelBadge = label("●   NO MODEL LOADED", 11f, ink, true).apply {
             setPadding(dp(12), dp(9), dp(12), dp(9))
-            background = rounded(Color.rgb(15, 23, 42), 12, 0x33FFFFFF)
+            background = rounded(Color.rgb(255, 255, 255), 12, 0x220F172A)
         }
         stage.addView(modelBadge, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply {
             setMargins(dp(12), dp(12), dp(12), 0)
@@ -120,7 +120,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(18), dp(14), dp(18), dp(14))
-            background = rounded(Color.rgb(15, 23, 42), 16, 0x22FFFFFF)
+            background = rounded(Color.rgb(255, 255, 255), 16, 0x220F172A)
             addView(label("Interactive 3D Preview Ready", 14f, ink, true))
             addView(label("Drag to orbit  •  Pinch to zoom", 11f, muted, false).apply {
                 setPadding(0, dp(6), 0, 0)
@@ -145,17 +145,14 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, dp(10), 0, dp(8))
         }
-        rotateButton = actionButton("↻  TURNTABLE ON", false).apply {
-            setOnClickListener {
-                autoRotate = !autoRotate
-                text = if (autoRotate) "↻  TURNTABLE ON" else "↻  TURNTABLE OFF"
-                alpha = if (autoRotate) 1f else 0.62f
-            }
+        rotateButton = actionButton("↻  DRAG TO ROTATE", false).apply {
+            isClickable = false
+            alpha = 1f
         }
         studioButton = actionButton("☼  STUDIO SKY", false).apply {
             setOnClickListener {
                 studioSky = !studioSky
-                text = if (studioSky) "☼  STUDIO SKY" else "☼  DARK SKY"
+                text = if (studioSky) "☼  LIGHT STUDIO" else "☼  SOFT STUDIO"
                 updateStudioLighting()
             }
         }
@@ -229,7 +226,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
             textSize = if (primary) 11f else 10f
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
             setTextColor(if (primary) Color.rgb(0, 35, 52) else ink)
-            background = rounded(if (primary) cyan else Color.rgb(30, 41, 59), 13, 0x22FFFFFF)
+            background = rounded(if (primary) cyan else Color.rgb(239, 246, 252), 13, 0x220F172A)
             minHeight = 0
             minimumHeight = 0
             setPadding(dp(10), dp(4), dp(10), dp(4))
@@ -291,8 +288,8 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
     }
 
     private fun makeSkybox(viewer: ModelViewer): Skybox {
-        val color = if (studioSky) floatArrayOf(0.08f, 0.11f, 0.18f, 1f)
-                    else floatArrayOf(0.025f, 0.035f, 0.06f, 1f)
+        val color = if (studioSky) floatArrayOf(0.72f, 0.82f, 0.94f, 1f)
+                    else floatArrayOf(0.48f, 0.58f, 0.70f, 1f)
         return Skybox.Builder().color(color).build(viewer.engine)
     }
 
@@ -304,7 +301,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
 
     private fun resetCamera() {
         modelViewer?.transformToUnitCube()
-        rotationAngle = 0f
+        
     }
 
     private fun readCompressedAsset(assetName: String): ByteBuffer {
@@ -368,17 +365,6 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         try {
             val viewer = modelViewer
             if (viewer != null) {
-                if (autoRotate && viewer.asset != null) {
-                    rotationAngle = (rotationAngle + 0.35f) % 360f
-                    val tm = viewer.engine.transformManager
-                    val instance = tm.getInstance(viewer.asset!!.root)
-                    if (instance != 0) {
-                        val matrix = FloatArray(16)
-                        android.opengl.Matrix.setIdentityM(matrix, 0)
-                        android.opengl.Matrix.rotateM(matrix, 0, rotationAngle, 0f, 1f, 0f)
-                        tm.setTransform(instance, matrix)
-                    }
-                }
                 viewer.render(frameTimeNanos)
             }
             Choreographer.getInstance().postFrameCallback(this)
