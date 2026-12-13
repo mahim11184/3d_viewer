@@ -18,8 +18,7 @@ import android.widget.TextView
 import android.widget.Toast
 import com.google.android.filament.Filament
 import com.google.android.filament.EntityManager
-import com.google.android.filament.LightManager
-import com.google.android.filament.Skybox
+import com.google.android.filament.utils.KTX1Loader
 import com.google.android.filament.utils.ModelViewer
 import com.google.android.filament.utils.Utils
 import java.nio.ByteBuffer
@@ -179,36 +178,20 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         Utils.init()
         val viewer = ModelViewer(surfaceView)
 
-        // A soft studio-style background and two directional lights make
-        // model surfaces readable instead of leaving their underside black.
-        viewer.scene.skybox = Skybox.Builder()
-            .color(0.94f, 0.97f, 1.0f, 1.0f)
-            .build(viewer.engine)
-
-        val keyLight = EntityManager.get().create()
-        LightManager.Builder(LightManager.Type.DIRECTIONAL)
-            .color(1.0f, 0.97f, 0.91f)
-            .intensity(70000.0f)
-            .direction(0.0f, -0.7f, -1.0f)
-            .build(viewer.engine, keyLight)
-        viewer.scene.addEntity(keyLight)
-
-        val fillLight = EntityManager.get().create()
-        LightManager.Builder(LightManager.Type.DIRECTIONAL)
-            .color(0.78f, 0.87f, 1.0f)
-            .intensity(28000.0f)
-            .direction(0.0f, 0.65f, 1.0f)
-            .build(viewer.engine, fillLight)
-        viewer.scene.addEntity(fillLight)
-
-        // Soft bounce light from below to lift dark underside surfaces.
-        val bounceLight = EntityManager.get().create()
-        LightManager.Builder(LightManager.Type.DIRECTIONAL)
-            .color(0.92f, 0.96f, 1.0f)
-            .intensity(45000.0f)
-            .direction(0.0f, 1.0f, 0.0f)
-            .build(viewer.engine, bounceLight)
-        viewer.scene.addEntity(bounceLight)
+        // Real image-based lighting illuminates PBR surfaces from every direction.
+        // The old directional-light-only setup left model undersides nearly black.
+        val environment = "envs/default_env/default_env"
+        readCompressedAsset("${environment}_ibl.ktx").let { buffer ->
+            val bundle = KTX1Loader.createIndirectLight(viewer.engine, buffer)
+            viewer.scene.indirectLight = bundle.indirectLight
+            viewer.indirectLightCubemap = bundle.cubemap
+            viewer.scene.indirectLight!!.intensity = 30_000.0f
+        }
+        readCompressedAsset("${environment}_skybox_tiny.ktx").let { buffer ->
+            val bundle = KTX1Loader.createSkybox(viewer.engine, buffer)
+            viewer.scene.skybox = bundle.skybox
+            viewer.skyboxCubemap = bundle.cubemap
+        }
 
         modelViewer = viewer
         surfaceView.setOnTouchListener { _, event: MotionEvent ->
@@ -220,6 +203,12 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
             Choreographer.getInstance().postFrameCallback(this)
         }
         return viewer
+    }
+
+    private fun readCompressedAsset(assetName: String): ByteBuffer {
+        assets.open(assetName).use { input ->
+            return ByteBuffer.wrap(input.readBytes())
+        }
     }
 
     private fun loadModel(uri: Uri) {
