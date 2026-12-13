@@ -91,7 +91,7 @@ jobs:
             public static void notifyModelOpened(MainActivity activity, Intent intent) {
               try { pending=readIntent(activity,intent); } catch(Exception e) { pending=null; }
               if(pending!=null) {
-                OpenModelPlugin plugin=activity.getBridge().getPlugin("OpenModel").getInstance();
+                OpenModelPlugin plugin=(OpenModelPlugin)activity.getBridge().getPlugin("OpenModel").getInstance();
                 if(plugin!=null) plugin.notifyListeners("modelOpened",pending);
               }
             }
