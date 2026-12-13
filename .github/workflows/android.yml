@@ -39,6 +39,8 @@ jobs:
             @Override public void onCreate(android.os.Bundle savedInstanceState) {
               registerPlugin(OpenModelPlugin.class);
               super.onCreate(savedInstanceState);
+              // Preserve the file URI when Android launches Quick 3D from a file manager.
+              OpenModelPlugin.notifyModelOpened(this, getIntent());
             }
             @Override protected void onNewIntent(Intent intent) {
               super.onNewIntent(intent);
@@ -114,6 +116,7 @@ jobs:
           ns='{http://schemas.android.com/apk/res/android}'
           app=root.find('application')
           activity=next(a for a in app.findall('activity') if a.get(ns+'name')=='.MainActivity')
+          activity.set(ns+'launchMode','singleTop')
           def add_filter(action, categories, types):
             f=ET.SubElement(activity,'intent-filter')
             ET.SubElement(f,'action',{ns+'name':action})
