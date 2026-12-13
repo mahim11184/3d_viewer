@@ -1,11 +1,11 @@
-name: Build Quick 3D Android APK
+name: Build Quick 3D Capacitor APK
 on:
   push:
     branches: [main]
     paths:
-      - 'app/**'
-      - '*.gradle.kts'
-      - 'gradle.properties'
+      - 'www/**'
+      - 'package.json'
+      - 'capacitor.config.json'
       - '.github/workflows/android.yml'
   workflow_dispatch:
 permissions:
@@ -15,17 +15,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
+      - name: Install Capacitor
+        run: npm install --no-audit --no-fund
+      - name: Generate Android Capacitor project
+        run: npx cap add android
       - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: Quick-3D-Android-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: Quick-3D-Capacitor-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
