@@ -1,42 +1,17 @@
 # Quick 3D
 
-A free, browser-based 3D model viewer. No account, upload server, or installation required.
+Quick 3D is a browser-based 3D model viewer packaged as a real Android APK using **Capacitor**.
 
-## Supported formats
+## Android app
+- Uses the existing Three.js viewer inside Capacitor's Android WebView shell.
+- The viewer is bundled locally in the APK; it is not a PWA or a browser shortcut.
+- Supports GLB, GLTF, OBJ/MTL, FBX, STL, PLY, 3MF and DAE through the included Three.js loaders.
+- Uses Android's file picker through the web file input.
+- The APK is built automatically by GitHub Actions.
 
-- **GLB / glTF** — including external resources when the model and its texture / binary files are selected together
-- **OBJ** — optional matching MTL material file and textures
-- **FBX** — including embedded/available animations
-- **STL**
-- **PLY**
-- **3MF**
-- **DAE (Collada)**
+## Build
+GitHub Actions installs Capacitor, generates the Android platform, and runs `assembleDebug`.
+Download the `Quick-3D-Capacitor-APK` artifact from the latest successful workflow run.
 
-## Viewer features
-
-- Drag-and-drop or file-picker loading
-- Orbit, zoom, and pan camera controls
-- Fit / reset camera
-- Wireframe mode
-- Grid floor toggle
-- Auto-rotate
-- Studio, dark, light, and black backgrounds
-- Model scaling
-- Animation playback for supported animated files
-- Model statistics (meshes, vertices, triangles, materials)
-- Screenshot export (PNG)
-- Download the original model file
-- Responsive desktop and mobile layout
-
-## Run locally
-
-Open `index.html` in a modern browser with internet access. Three.js and its format loaders are loaded from jsDelivr.
-
-## Publish with GitHub Pages
-
-1. Open the repository **Settings → Pages**.
-2. Under **Build and deployment**, choose **Deploy from a branch**.
-3. Select **main** and **/(root)**, then save.
-4. Open the published Pages URL after deployment finishes.
-
-Files are processed locally in the browser; this project does not upload model files to a server.
+## Notes
+Some formats may need companion files (for example OBJ with MTL and textures). The viewer uses remote Three.js modules from jsDelivr, so an internet connection is required when those modules are first loaded.
