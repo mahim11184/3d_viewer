@@ -16,6 +16,7 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.PopupMenu
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
@@ -35,11 +36,14 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
     private lateinit var emptyHint: LinearLayout
     private lateinit var rotateButton: Button
     private lateinit var studioButton: Button
+    private lateinit var optionsButton: Button
     private lateinit var exposureValue: TextView
     private var frameRunning = false
     private var modelName: String? = null
     private var autoRotate = false
     private var studioSky = true
+    private var shadowsEnabled = true
+    private var backgroundPreset = 0
     private var lightIntensity = 1.0f
     
     private val pickModel = 1201
@@ -139,7 +143,16 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
             setPadding(dp(14), dp(14), dp(14), dp(12))
             background = rounded(panel, 20, 0x18FFFFFF)
         }
-        inspector.addView(label("STUDIO CONTROLS", 11f, muted, true))
+        val optionsHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        optionsHeader.addView(label("OPTIONS", 11f, muted, true), LinearLayout.LayoutParams(0, -2, 1f))
+        optionsButton = actionButton("⚙  MORE OPTIONS", false).apply {
+            setOnClickListener { showOptionsMenu(this) }
+        }
+        optionsHeader.addView(optionsButton)
+        inspector.addView(optionsHeader)
         val toggles = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -149,11 +162,11 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
             isClickable = false
             alpha = 1f
         }
-        studioButton = actionButton("☼  STUDIO SKY", false).apply {
+        studioButton = actionButton("☼  BACKGROUND", false).apply {
             setOnClickListener {
-                studioSky = !studioSky
-                text = if (studioSky) "☼  LIGHT STUDIO" else "☼  SOFT STUDIO"
+                backgroundPreset = (backgroundPreset + 1) % 4
                 updateStudioLighting()
+                text = "☼  " + backgroundName()
             }
         }
         toggles.addView(rotateButton, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
@@ -287,9 +300,20 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         return viewer
     }
 
+    private fun backgroundName(): String = when (backgroundPreset) {
+        1 -> "DAYLIGHT"
+        2 -> "MIDNIGHT"
+        3 -> "SUNSET"
+        else -> "STUDIO"
+    }
+
     private fun makeSkybox(viewer: ModelViewer): Skybox {
-        val color = if (studioSky) floatArrayOf(0.72f, 0.82f, 0.94f, 1f)
-                    else floatArrayOf(0.48f, 0.58f, 0.70f, 1f)
+        val color = when (backgroundPreset) {
+            1 -> floatArrayOf(0.88f, 0.92f, 0.97f, 1f)
+            2 -> floatArrayOf(0.035f, 0.045f, 0.075f, 1f)
+            3 -> floatArrayOf(0.34f, 0.20f, 0.24f, 1f)
+            else -> floatArrayOf(0.72f, 0.82f, 0.94f, 1f)
+        }
         return Skybox.Builder().color(color).build(viewer.engine)
     }
 
@@ -297,6 +321,31 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         val viewer = modelViewer ?: return
         viewer.scene.skybox = makeSkybox(viewer)
         viewer.scene.indirectLight?.intensity = 30_000f * lightIntensity
+        viewer.view.isShadowingEnabled = shadowsEnabled
+    }
+
+    private fun showOptionsMenu(anchor: View) {
+        PopupMenu(this, anchor).apply {
+            menu.add("Background: Studio").setOnMenuItemClickListener {
+                backgroundPreset = 0; studioButton.text = "☼  STUDIO"; updateStudioLighting(); true
+            }
+            menu.add("Background: Daylight").setOnMenuItemClickListener {
+                backgroundPreset = 1; studioButton.text = "☼  DAYLIGHT"; updateStudioLighting(); true
+            }
+            menu.add("Background: Midnight").setOnMenuItemClickListener {
+                backgroundPreset = 2; studioButton.text = "☼  MIDNIGHT"; updateStudioLighting(); true
+            }
+            menu.add("Background: Sunset").setOnMenuItemClickListener {
+                backgroundPreset = 3; studioButton.text = "☼  SUNSET"; updateStudioLighting(); true
+            }
+            menu.add(if (shadowsEnabled) "✓ Shadows" else "Shadows").setOnMenuItemClickListener {
+                shadowsEnabled = !shadowsEnabled
+                updateStudioLighting()
+                true
+            }
+            menu.add("Reset view").setOnMenuItemClickListener { resetCamera(); true }
+            show()
+        }
     }
 
     private fun resetCamera() {
