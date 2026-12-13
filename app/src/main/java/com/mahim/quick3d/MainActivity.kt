@@ -260,11 +260,6 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"
-            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(
-                "model/gltf-binary", "model/gltf+json", "application/octet-stream",
-                "application/x-glb", "application/x-gltf", "application/x-fbx",
-                "model/obj", "model/stl", "model/ply"
-            ))
         }
         startActivityForResult(intent, pickModel)
     }
