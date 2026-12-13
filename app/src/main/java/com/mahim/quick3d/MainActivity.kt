@@ -77,7 +77,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
         ))
         val emptyHint = TextView(this).apply {
-            text = "Your 3D workspace\n\nOpen a GLB model to begin"
+            text = "Your 3D workspace\n\nOpen FBX, OBJ, PLY, STL, GLB or another 3D model"
             gravity = Gravity.CENTER
             textSize = 17f
             setLineSpacing(dp(5).toFloat(), 1f)
@@ -92,7 +92,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         ))
 
         status = TextView(this).apply {
-            text = "Ready • Native GLB viewer"
+            text = "Ready • Multi-format 3D viewer"
             textSize = 13f
             setTextColor(Color.rgb(71, 85, 105))
             setPadding(dp(18), dp(12), dp(18), dp(12))
@@ -221,22 +221,27 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
                     ?: throw IllegalStateException("Android could not read this file")
                 val name = queryDisplayName(uri) ?: "model.glb"
                 val extension = name.substringAfterLast('.', "").lowercase()
-                if (extension != "glb" && extension != "gltf") {
-                    throw IllegalArgumentException(
-                        "This native build currently opens GLB and embedded-resource GLTF. " +
-                        "Other formats need native importers."
-                    )
+                val supported = setOf("glb", "gltf", "fbx", "obj", "ply", "stl", "dae", "3ds", "blend")
+                if (extension !in supported) {
+                    throw IllegalArgumentException("Supported: FBX, OBJ, PLY, STL, DAE, 3DS, BLEND, GLB and GLTF.")
+                }
+                val renderBytes = if (extension == "glb" || extension == "gltf") {
+                    bytes
+                } else {
+                    System.loadLibrary("quick3d_importer")
+                    nativeConvertToGlb(bytes, extension)
+                        ?: throw IllegalArgumentException("Could not import this $extension file. It may be damaged or use unsupported features.")
                 }
                 runOnUiThread {
                     try {
-                        val buffer = ByteBuffer.allocateDirect(bytes.size)
-                        buffer.put(bytes)
+                        val buffer = ByteBuffer.allocateDirect(renderBytes.size)
+                        buffer.put(renderBytes)
                         buffer.flip()
                         val viewer = getOrCreateViewer()
-                        if (extension == "glb") {
-                            viewer.loadModelGlb(buffer)
-                        } else {
+                        if (extension == "gltf") {
                             viewer.loadModelGltf(buffer) { _ -> null }
+                        } else {
+                            viewer.loadModelGlb(buffer)
                         }
                         viewer.transformToUnitCube()
                         modelName = name
@@ -317,5 +322,5 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         super.onDestroy()
     }
 
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+    private external fun nativeConvertToGlb(input: ByteArray, extension: String): ByteArray?\n\n    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }
