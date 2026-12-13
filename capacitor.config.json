@@ -1,9 +1,0 @@
-{
-  "appId": "com.mahim.quick3d",
-  "appName": "Quick 3D",
-  "webDir": "www",
-  "bundledWebRuntime": false,
-  "server": {
-    "androidScheme": "https"
-  }
-}
