@@ -42,7 +42,6 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
     private var modelName: String? = null
     private var autoRotate = false
     private var studioSky = true
-    private var shadowsEnabled = true
     private var backgroundPreset = 0
     private var lightIntensity = 1.0f
     
@@ -321,7 +320,6 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         val viewer = modelViewer ?: return
         viewer.scene.skybox = makeSkybox(viewer)
         viewer.scene.indirectLight?.intensity = 30_000f * lightIntensity
-        viewer.view.isShadowingEnabled = shadowsEnabled
     }
 
     private fun showOptionsMenu(anchor: View) {
@@ -337,11 +335,6 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
             }
             menu.add("Background: Sunset").setOnMenuItemClickListener {
                 backgroundPreset = 3; studioButton.text = "☼  SUNSET"; updateStudioLighting(); true
-            }
-            menu.add(if (shadowsEnabled) "✓ Shadows" else "Shadows").setOnMenuItemClickListener {
-                shadowsEnabled = !shadowsEnabled
-                updateStudioLighting()
-                true
             }
             menu.add("Reset view").setOnMenuItemClickListener { resetCamera(); true }
             show()
