@@ -38,3 +38,5 @@ dependencies {
     implementation("com.google.android.filament:gltfio-android:1.56.0")
     implementation("com.google.android.filament:filament-utils-android:1.56.0")
 }
+
+// ABI-specific APK outputs are packaged by the current GitHub Actions workflow.
