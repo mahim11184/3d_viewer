@@ -7,10 +7,35 @@
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:exported="true"
+            android:launchMode="singleTop"
             android:screenOrientation="unspecified">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" android:mimeType="model/gltf-binary" />
+                <data android:scheme="content" android:mimeType="model/gltf+json" />
+                <data android:scheme="content" android:mimeType="application/octet-stream" />
+                <data android:scheme="content" android:mimeType="application/x-glb" />
+                <data android:scheme="content" android:mimeType="application/x-gltf" />
+                <data android:scheme="file" android:mimeType="model/gltf-binary" />
+                <data android:scheme="file" android:mimeType="model/gltf+json" />
+                <data android:scheme="file" android:mimeType="application/octet-stream" />
+                <data android:scheme="file" android:mimeType="application/x-glb" />
+                <data android:scheme="file" android:mimeType="application/x-gltf" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="model/gltf-binary" />
+                <data android:mimeType="model/gltf+json" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/x-glb" />
+                <data android:mimeType="application/x-gltf" />
             </intent-filter>
         </activity>
     </application>
