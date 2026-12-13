@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 #include <exception>
+#include <cctype>
 
 extern "C" JNIEXPORT jbyteArray JNICALL
 Java_com_mahim_quick3d_MainActivity_nativeConvertToGlb(
