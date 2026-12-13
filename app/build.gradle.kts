@@ -21,14 +21,10 @@ android {
         versionName = "2.1-native"
     }
 
-    // Build only the two Android CPU architectures we support.
-    // Each APK contains one ABI, keeping downloads smaller.
-    splits {
-        abi {
-            isEnable = true
-            reset()
-            include("armeabi-v7a", "arm64-v8a")
-            isUniversalApk = false
+    // One APK with both supported ARM native-library variants; no x86.
+    defaultConfig {
+        ndk {
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a")
         }
     }
 }
