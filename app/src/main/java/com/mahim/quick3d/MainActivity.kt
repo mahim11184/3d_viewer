@@ -181,17 +181,16 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         // Real image-based lighting illuminates PBR surfaces from every direction.
         // The old directional-light-only setup left model undersides nearly black.
         val environment = "envs/default_env/default_env"
-        readCompressedAsset("${environment}_ibl.ktx").let { buffer ->
-            val bundle = KTX1Loader.createIndirectLight(viewer.engine, buffer)
-            viewer.scene.indirectLight = bundle.indirectLight
-            viewer.indirectLightCubemap = bundle.cubemap
-            viewer.scene.indirectLight!!.intensity = 30_000.0f
-        }
-        readCompressedAsset("${environment}_skybox_tiny.ktx").let { buffer ->
-            val bundle = KTX1Loader.createSkybox(viewer.engine, buffer)
-            viewer.scene.skybox = bundle.skybox
-            viewer.skyboxCubemap = bundle.cubemap
-        }
+        val indirectLight = KTX1Loader.createIndirectLight(
+            viewer.engine, readCompressedAsset("${environment}_ibl.ktx")
+        )
+        indirectLight.intensity = 30_000.0f
+        viewer.scene.setIndirectLight(indirectLight)
+
+        val skybox = KTX1Loader.createSkybox(
+            viewer.engine, readCompressedAsset("${environment}_skybox_tiny.ktx")
+        )
+        viewer.scene.setSkybox(skybox)
 
         modelViewer = viewer
         surfaceView.setOnTouchListener { _, event: MotionEvent ->
