@@ -24,11 +24,21 @@
                 <data android:scheme="content" android:mimeType="application/octet-stream" />
                 <data android:scheme="content" android:mimeType="application/x-glb" />
                 <data android:scheme="content" android:mimeType="application/x-gltf" />
+                <data android:scheme="content" android:mimeType="application/x-fbx" />
+                <data android:scheme="content" android:mimeType="model/obj" />
+                <data android:scheme="content" android:mimeType="model/stl" />
+                <data android:scheme="content" android:mimeType="model/ply" />
+                <data android:scheme="content" android:mimeType="model/vnd.collada+xml" />
                 <data android:scheme="file" android:mimeType="model/gltf-binary" />
                 <data android:scheme="file" android:mimeType="model/gltf+json" />
                 <data android:scheme="file" android:mimeType="application/octet-stream" />
                 <data android:scheme="file" android:mimeType="application/x-glb" />
                 <data android:scheme="file" android:mimeType="application/x-gltf" />
+                <data android:scheme="file" android:mimeType="application/x-fbx" />
+                <data android:scheme="file" android:mimeType="model/obj" />
+                <data android:scheme="file" android:mimeType="model/stl" />
+                <data android:scheme="file" android:mimeType="model/ply" />
+                <data android:scheme="file" android:mimeType="model/vnd.collada+xml" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
@@ -38,6 +48,11 @@
                 <data android:mimeType="application/octet-stream" />
                 <data android:mimeType="application/x-glb" />
                 <data android:mimeType="application/x-gltf" />
+                <data android:mimeType="application/x-fbx" />
+                <data android:mimeType="model/obj" />
+                <data android:mimeType="model/stl" />
+                <data android:mimeType="model/ply" />
+                <data android:mimeType="model/vnd.collada+xml" />
             </intent-filter>
         </activity>
     </application>
