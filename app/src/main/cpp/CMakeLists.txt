@@ -1,6 +1,11 @@
 cmake_minimum_required(VERSION 3.22.1)
 project(quick3d_importer LANGUAGES C CXX)
 include(FetchContent)
+
+# Android's bionic libc does not expose the glibc *64 stdio functions used by
+# Assimp's bundled minizip ioapi.c. Use the portable stdio API instead.
+add_compile_definitions(USE_FILE32API)
+
 set(ASSIMP_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(ASSIMP_BUILD_ASSIMP_TOOLS OFF CACHE BOOL "" FORCE)
 set(ASSIMP_INSTALL OFF CACHE BOOL "" FORCE)
