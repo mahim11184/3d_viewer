@@ -17,6 +17,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import com.google.android.filament.Filament
+import com.google.android.filament.Skybox
 import com.google.android.filament.EntityManager
 import com.google.android.filament.utils.KTX1Loader
 import com.google.android.filament.utils.ModelViewer
@@ -187,10 +188,12 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         indirectLight.intensity = 30_000.0f
         viewer.scene.setIndirectLight(indirectLight)
 
-        val skybox = KTX1Loader.createSkybox(
-            viewer.engine, readCompressedAsset("${environment}_skybox_tiny.ktx")
-        )
-        viewer.scene.setSkybox(skybox)
+        // Keep the studio IBL for reflections and lighting, but use a clean
+        // pale blue studio backdrop instead of the busy photographic skybox.
+        val studioSkybox = Skybox.Builder()
+            .color(0.91f, 0.95f, 0.99f, 1.0f)
+            .build(viewer.engine)
+        viewer.scene.setSkybox(studioSkybox)
 
         modelViewer = viewer
         surfaceView.setOnTouchListener { _, event: MotionEvent ->
