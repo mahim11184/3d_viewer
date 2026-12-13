@@ -29,42 +29,42 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.rgb(12, 16, 24)
-        window.navigationBarColor = Color.rgb(12, 16, 24)
+        window.statusBarColor = Color.rgb(248, 250, 253)
+        window.navigationBarColor = Color.rgb(248, 250, 253)
         window.decorView.systemUiVisibility = 0
 
         Filament.init()
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(12, 16, 24))
+            setBackgroundColor(Color.rgb(248, 250, 253))
         }
 
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(20), dp(14), dp(16), dp(14))
-            setBackgroundColor(Color.rgb(18, 24, 35))
+            setBackgroundColor(Color.rgb(255, 255, 255))
         }
         val title = TextView(this).apply {
             text = "Quick 3D"
             textSize = 21f
-            setTextColor(Color.WHITE)
+            setTextColor(Color.rgb(23, 32, 51))
             typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
         }
         header.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val openButton = Button(this).apply {
             text = "Open model"
             isAllCaps = false
-            setTextColor(Color.WHITE)
-            setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(0, 145, 190)))
+            setTextColor(Color.rgb(23, 32, 51))
+            setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(8, 145, 178)))
             setOnClickListener { openModelPicker() }
         }
         header.addView(openButton)
         root.addView(header)
 
         val viewerFrame = FrameLayout(this).apply {
-            setBackgroundColor(Color.rgb(12, 16, 24))
+            setBackgroundColor(Color.rgb(248, 250, 253))
         }
         surfaceView = SurfaceView(this)
         viewerFrame.addView(surfaceView, FrameLayout.LayoutParams(
@@ -75,7 +75,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
             gravity = Gravity.CENTER
             textSize = 17f
             setLineSpacing(dp(5).toFloat(), 1f)
-            setTextColor(Color.rgb(158, 174, 194))
+            setTextColor(Color.rgb(100, 116, 139))
             isClickable = false
         }
         viewerFrame.addView(emptyHint, FrameLayout.LayoutParams(
@@ -88,16 +88,16 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         status = TextView(this).apply {
             text = "Ready • GLB native rendering"
             textSize = 13f
-            setTextColor(Color.rgb(170, 188, 207))
+            setTextColor(Color.rgb(71, 85, 105))
             setPadding(dp(18), dp(12), dp(18), dp(12))
-            setBackgroundColor(Color.rgb(18, 24, 35))
+            setBackgroundColor(Color.rgb(255, 255, 255))
         }
         root.addView(status)
         val footer = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(dp(10), dp(8), dp(10), dp(8))
-            setBackgroundColor(Color.rgb(18, 24, 35))
+            setBackgroundColor(Color.rgb(255, 255, 255))
         }
         val openAgain = Button(this).apply {
             text = "＋  Open file"
