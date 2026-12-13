@@ -59,6 +59,12 @@ jobs:
               with open(base+'/mipmap-anydpi-v26/'+name,'w') as f: f.write(adaptive)
           PY
 
+      - name: Download official Filament studio environment
+        run: |
+          mkdir -p app/src/main/assets/envs/default_env
+          curl -fL --retry 3 https://raw.githubusercontent.com/google/filament/v1.56.0/docs/webgl/default_env/default_env_ibl.ktx -o app/src/main/assets/envs/default_env/default_env_ibl.ktx
+          curl -fL --retry 3 https://raw.githubusercontent.com/google/filament/v1.56.0/docs/webgl/default_env/default_env_skybox_tiny.ktx -o app/src/main/assets/envs/default_env/default_env_skybox_tiny.ktx
+
       - name: Build one APK (ARMv7 + ARM64 libraries)
         run: gradle --no-daemon :app:assembleDebug
 
