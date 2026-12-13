@@ -42,7 +42,9 @@ Java_com_mahim_quick3d_MainActivity_nativeConvertToGlb(
         // multiple geometry layers, and embedded textures. Normalize these
         // before exporting to the single-file GLB format used by Filament.
         importer.SetPropertyBool(AI_CONFIG_IMPORT_FBX_PRESERVE_PIVOTS, false);
-        importer.SetPropertyBool(AI_CONFIG_IMPORT_FBX_READ_ALL_GEOMETRY_LAYERS, true);
+        // Import the primary FBX geometry layer only. Reading every layer can duplicate
+        // mesh data and trigger failures with files containing malformed extra layers.
+        importer.SetPropertyBool(AI_CONFIG_IMPORT_FBX_READ_ALL_GEOMETRY_LAYERS, false);
         importer.SetPropertyBool(AI_CONFIG_IMPORT_FBX_READ_MATERIALS, true);
         importer.SetPropertyBool(AI_CONFIG_IMPORT_FBX_READ_TEXTURES, true);
         importer.SetPropertyBool(AI_CONFIG_IMPORT_COLLADA_IGNORE_UP_DIRECTION, false);
