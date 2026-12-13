@@ -18,9 +18,12 @@ android {
         minSdk = 23
         targetSdk = 35
         versionCode = 3
-        versionName = "2.1-native"
+        versionName = "2.2-multiformat"
     }
 
+    externalNativeBuild {
+        cmake { cppFlags += listOf("-std=c++17", "-fexceptions", "-frtti") }
+    }
     // One APK with both supported ARM native-library variants; no x86.
     defaultConfig {
         ndk {
