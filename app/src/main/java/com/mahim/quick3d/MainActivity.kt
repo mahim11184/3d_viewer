@@ -18,6 +18,7 @@ import android.widget.TextView
 import android.widget.Toast
 import com.google.android.filament.Filament
 import com.google.android.filament.utils.ModelViewer
+import com.google.android.filament.utils.Utils
 import java.nio.ByteBuffer
 
 class MainActivity : Activity(), Choreographer.FrameCallback {
@@ -172,6 +173,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
     private fun getOrCreateViewer(): ModelViewer {
         modelViewer?.let { return it }
         Filament.init()
+        Utils.init()
         val viewer = ModelViewer(surfaceView)
         modelViewer = viewer
         surfaceView.setOnTouchListener { _, event: MotionEvent ->
