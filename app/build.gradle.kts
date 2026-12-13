@@ -19,19 +19,23 @@ android {
         targetSdk = 35
         versionCode = 3
         versionName = "2.2-multiformat"
+
+        // C++ compiler flags belong to the defaultConfig CMake options.
+        externalNativeBuild {
+            cmake {
+                cppFlags += listOf("-std=c++17", "-fexceptions", "-frtti")
+            }
+        }
+
+        ndk {
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a")
+        }
     }
 
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
             version = "3.22.1"
-            cppFlags += listOf("-std=c++17", "-fexceptions", "-frtti")
-        }
-    }
-    // One APK with both supported ARM native-library variants; no x86.
-    defaultConfig {
-        ndk {
-            abiFilters += listOf("armeabi-v7a", "arm64-v8a")
         }
     }
 }
