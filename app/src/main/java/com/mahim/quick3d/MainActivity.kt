@@ -322,5 +322,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         super.onDestroy()
     }
 
-    private external fun nativeConvertToGlb(input: ByteArray, extension: String): ByteArray?\n\n    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+    private external fun nativeConvertToGlb(input: ByteArray, extension: String): ByteArray?
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }
