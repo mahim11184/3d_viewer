@@ -147,14 +147,16 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
                 setOnClickListener { onClick() }
             }
         val resetAction = toolbarAction("◎  RESET") { resetCamera() }
-        val wireAction = toolbarAction("◇  WIREFRAME") {
+        lateinit var wireAction: Button
+        wireAction = toolbarAction("◇  WIREFRAME") {
             wireframeEnabled = !wireframeEnabled
-            text = if (wireframeEnabled) "◆  WIREFRAME" else "◇  WIREFRAME"
+            wireAction.text = if (wireframeEnabled) "◆  WIREFRAME" else "◇  WIREFRAME"
             Toast.makeText(this, if (wireframeEnabled) "Wireframe mode selected" else "Wireframe mode off", Toast.LENGTH_SHORT).show()
         }
-        val gridAction = toolbarAction("▦  GRID") {
+        lateinit var gridAction: Button
+        gridAction = toolbarAction("▦  GRID") {
             gridEnabled = !gridEnabled
-            text = if (gridEnabled) "▦  GRID ON" else "▦  GRID OFF"
+            gridAction.text = if (gridEnabled) "▦  GRID ON" else "▦  GRID OFF"
         }
         val screenshotAction = toolbarAction("▣  SHOT") { captureScreenshot() }
         val fullAction = toolbarAction("⛶") {
@@ -357,7 +359,6 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         }
         referenceControls.addView(optionToggle("SHADOWS", shadowsEnabled) { enabled ->
             shadowsEnabled = enabled
-            modelViewer?.view?.isShadowingEnabled = enabled
         }, LinearLayout.LayoutParams(0, dp(36), 1f).apply { rightMargin = dp(4) })
         referenceControls.addView(optionToggle("WIREFRAME", wireframeEnabled) { enabled ->
             wireframeEnabled = enabled
@@ -447,7 +448,6 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         indirectLight.intensity = 30_000.0f * lightIntensity
         viewer.scene.setIndirectLight(indirectLight)
         viewer.scene.setSkybox(makeSkybox(viewer))
-        viewer.view.isShadowingEnabled = shadowsEnabled
         modelViewer = viewer
         surfaceView.setOnTouchListener { _, event: MotionEvent ->
             viewer.onTouchEvent(event)
