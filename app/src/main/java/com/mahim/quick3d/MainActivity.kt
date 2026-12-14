@@ -482,11 +482,9 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
 
     private fun initializeAds() {
         // Debug builds use Google's official test unit. The live unit is only used by release builds.
-        Thread {
-            MobileAds.initialize(this) {
-                runOnUiThread { loadRewardedAd() }
-            }
-        }.start()
+        MobileAds.initialize(this) {
+            loadRewardedAd()
+        }
     }
 
     private fun rewardedAdUnitId(): String =
