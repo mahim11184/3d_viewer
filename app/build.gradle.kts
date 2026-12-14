@@ -15,7 +15,7 @@ android {
 
     defaultConfig {
         applicationId = "com.mahim.quick3d"
-        minSdk = 23
+        minSdk = 24
         targetSdk = 35
         versionCode = 3
         versionName = "2.2-multiformat"
@@ -44,6 +44,7 @@ dependencies {
     implementation("com.google.android.filament:filament-android:1.56.0")
     implementation("com.google.android.filament:gltfio-android:1.56.0")
     implementation("com.google.android.filament:filament-utils-android:1.56.0")
+    implementation("com.google.android.gms:play-services-ads:25.5.0")
 }
 
 // ABI-specific APK outputs are packaged by the current GitHub Actions workflow.
