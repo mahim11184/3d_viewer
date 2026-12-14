@@ -42,6 +42,14 @@ import com.google.android.filament.Skybox
 import com.google.android.filament.utils.KTX1Loader
 import com.google.android.filament.utils.ModelViewer
 import com.google.android.filament.utils.Utils
+import com.google.android.libraries.ads.mobile.sdk.MobileAds
+import com.google.android.libraries.ads.mobile.sdk.common.AdLoadCallback
+import com.google.android.libraries.ads.mobile.sdk.common.AdRequest
+import com.google.android.libraries.ads.mobile.sdk.common.LoadAdError
+import com.google.android.libraries.ads.mobile.sdk.common.FullScreenContentError
+import com.google.android.libraries.ads.mobile.sdk.initialization.InitializationConfig
+import com.google.android.libraries.ads.mobile.sdk.rewarded.RewardedAd
+import com.google.android.libraries.ads.mobile.sdk.rewarded.RewardedAdEventCallback
 import java.nio.ByteBuffer
 import kotlin.math.roundToInt
 
@@ -97,6 +105,23 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
     private var modelScale = 1.0f
     private var rotationAngle = 0f
     private var gridOverlayView: View? = null
+    private var rewardedAd: RewardedAd? = null
+    private var adsInitialized = false
+    private var auroraUnlocked = false
+    private lateinit var rewardButton: Button
+
+    private companion object {
+        const val ADMOB_APP_ID = "ca-app-pub-7265515878614953~2331825189"
+        const val LIVE_REWARDED_AD_UNIT_ID = "ca-app-pub-7265515878614953/3720928471"
+        const val TEST_REWARDED_AD_UNIT_ID = "ca-app-pub-3940256099942544/5224354917"
+    }
+
+    private val rewardedAdUnitId: String
+        get() = if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            TEST_REWARDED_AD_UNIT_ID
+        } else {
+            LIVE_REWARDED_AD_UNIT_ID
+        }
     
     private val pickModel = 1201
 
@@ -224,7 +249,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         }
         studioButton = actionButton("☼  BACKGROUND", false).apply {
             setOnClickListener {
-                backgroundPreset = (backgroundPreset + 1) % 4
+                backgroundPreset = (backgroundPreset + 1) % if (auroraUnlocked) 5 else 4
                 updateStudioLighting()
                 text = "☼  " + backgroundName()
             }
@@ -340,6 +365,13 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
             gridOverlayView?.visibility = if (enabled) View.VISIBLE else View.GONE
         }, LinearLayout.LayoutParams(0, dp(36), 1f).apply { leftMargin = dp(4) })
         inspector.addView(referenceControls)
+
+        rewardButton = actionButton("▶  WATCH AD • UNLOCK AURORA", true).apply {
+            setOnClickListener { showRewardedAd() }
+        }
+        inspector.addView(rewardButton, LinearLayout.LayoutParams(-1, dp(42)).apply {
+            topMargin = dp(8)
+        })
         rewardButton = actionButton("▶  WATCH AD  •  SAVE SCREENSHOT", true).apply {
             setOnClickListener { showRewardedAd() }
         }
@@ -385,6 +417,91 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
             setPadding(dp(10), dp(4), dp(10), dp(4))
             stateListAnimator = null
         }
+
+    private fun initializeAds() {
+        Thread {
+            try {
+                MobileAds.initialize(
+                    this,
+                    InitializationConfig.Builder(ADMOB_APP_ID).build()
+                ) {
+                    runOnUiThread {
+                        adsInitialized = true
+                        loadRewardedAd()
+                    }
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    rewardButton.text = "ADS UNAVAILABLE"
+                    rewardButton.isEnabled = false
+                }
+            }
+        }.start()
+    }
+
+    private fun loadRewardedAd() {
+        if (!adsInitialized || rewardedAd != null || isFinishing) return
+        RewardedAd.load(
+            AdRequest.Builder(rewardedAdUnitId).build(),
+            object : AdLoadCallback<RewardedAd> {
+                override fun onAdLoaded(ad: RewardedAd) {
+                    rewardedAd = ad
+                    runOnUiThread {
+                        if (!auroraUnlocked) rewardButton.text = "▶  WATCH AD • UNLOCK AURORA"
+                        rewardButton.isEnabled = true
+                    }
+                }
+
+                override fun onAdFailedToLoad(adError: LoadAdError) {
+                    rewardedAd = null
+                    runOnUiThread {
+                        if (!auroraUnlocked) rewardButton.text = "RETRY AD • UNLOCK AURORA"
+                        rewardButton.isEnabled = true
+                    }
+                }
+            }
+        )
+    }
+
+    private fun showRewardedAd() {
+        if (auroraUnlocked) {
+            Toast.makeText(this, "Aurora studio background is already unlocked.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val ad = rewardedAd
+        if (ad == null) {
+            rewardButton.text = "LOADING REWARDED AD…"
+            rewardButton.isEnabled = false
+            loadRewardedAd()
+            Toast.makeText(this, "The ad is not ready yet. Try again shortly.", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        rewardedAd = null
+        ad.adEventCallback = object : RewardedAdEventCallback {
+            override fun onAdDismissedFullScreenContent() {
+                loadRewardedAd()
+            }
+
+            override fun onAdFailedToShowFullScreenContent(fullScreenContentError: FullScreenContentError) {
+                runOnUiThread {
+                    Toast.makeText(this@MainActivity, "Ad could not be shown. Please try again.", Toast.LENGTH_LONG).show()
+                }
+                loadRewardedAd()
+            }
+        }
+        ad.show(this) {
+            runOnUiThread {
+                auroraUnlocked = true
+                backgroundPreset = 4
+                studioButton.text = "☼  AURORA"
+                rewardButton.text = "✓  AURORA UNLOCKED"
+                rewardButton.isEnabled = false
+                updateStudioLighting()
+                Toast.makeText(this, "Reward earned! Aurora background unlocked.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     private fun handleIncomingIntent(openIntent: Intent?) {
         if (openIntent == null) return
@@ -441,6 +558,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         1 -> "DAYLIGHT"
         2 -> "MIDNIGHT"
         3 -> "SUNSET"
+        4 -> "AURORA"
         else -> "STUDIO"
     }
 
@@ -449,6 +567,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
             1 -> floatArrayOf(0.88f, 0.92f, 0.97f, 1f)
             2 -> floatArrayOf(0.035f, 0.045f, 0.075f, 1f)
             3 -> floatArrayOf(0.34f, 0.20f, 0.24f, 1f)
+            4 -> floatArrayOf(0.10f, 0.34f, 0.42f, 1f)
             else -> floatArrayOf(0.72f, 0.82f, 0.94f, 1f)
         }
         return Skybox.Builder().color(color).build(viewer.engine)
@@ -473,6 +592,11 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
             }
             menu.add("Background: Sunset").setOnMenuItemClickListener {
                 backgroundPreset = 3; studioButton.text = "☼  SUNSET"; updateStudioLighting(); true
+            }
+            if (auroraUnlocked) {
+                menu.add("Background: Aurora").setOnMenuItemClickListener {
+                    backgroundPreset = 4; studioButton.text = "☼  AURORA"; updateStudioLighting(); true
+                }
             }
             menu.add("Reset view").setOnMenuItemClickListener { resetCamera(); true }
             show()
