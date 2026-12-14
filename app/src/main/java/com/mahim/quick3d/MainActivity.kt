@@ -30,6 +30,13 @@ import android.widget.PopupMenu
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.LoadAdError
+import com.google.android.gms.ads.MobileAds
+import com.google.android.gms.ads.rewarded.RewardedAd
+import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
+import com.google.android.gms.ads.FullScreenContentCallback
+import com.google.android.gms.ads.AdError
 import com.google.android.filament.Filament
 import com.google.android.filament.Skybox
 import com.google.android.filament.utils.KTX1Loader
@@ -76,6 +83,9 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
     private lateinit var studioButton: Button
     private lateinit var optionsButton: Button
     private lateinit var exposureValue: TextView
+    private lateinit var rewardButton: Button
+    private var rewardedAd: RewardedAd? = null
+    private var adLoading = false
     private var frameRunning = false
     private var modelName: String? = null
     private var autoRotate = false
@@ -103,6 +113,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         buildStudioUi()
         handleIncomingIntent(intent)
+        initializeAds()
     }
 
     private fun buildStudioUi() {
@@ -329,6 +340,10 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
             gridOverlayView?.visibility = if (enabled) View.VISIBLE else View.GONE
         }, LinearLayout.LayoutParams(0, dp(36), 1f).apply { leftMargin = dp(4) })
         inspector.addView(referenceControls)
+        rewardButton = actionButton("▶  WATCH AD  •  SAVE SCREENSHOT", true).apply {
+            setOnClickListener { showRewardedAd() }
+        }
+        inspector.addView(rewardButton, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(8) })
         root.addView(inspector)
 
         status = label("READY  •  MULTI-FORMAT 3D VIEWER", 10f, muted, true).apply {
@@ -464,6 +479,84 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         }
     }
 
+
+    private fun initializeAds() {
+        // Debug builds use Google's official test unit. The live unit is only used by release builds.
+        Thread {
+            MobileAds.initialize(this) {
+                runOnUiThread { loadRewardedAd() }
+            }
+        }.start()
+    }
+
+    private fun rewardedAdUnitId(): String =
+        if (BuildConfig.DEBUG) "ca-app-pub-3940256099942544/5224354917"
+        else "ca-app-pub-7265515878614953/3720928471"
+
+    private fun loadRewardedAd() {
+        if (adLoading || isFinishing || isDestroyed) return
+        adLoading = true
+        RewardedAd.load(
+            this,
+            rewardedAdUnitId(),
+            AdRequest.Builder().build(),
+            object : RewardedAdLoadCallback() {
+                override fun onAdLoaded(ad: RewardedAd) {
+                    adLoading = false
+                    rewardedAd = ad
+                    updateRewardButton()
+                }
+
+                override fun onAdFailedToLoad(error: LoadAdError) {
+                    adLoading = false
+                    rewardedAd = null
+                    updateRewardButton()
+                }
+            }
+        )
+    }
+
+    private fun updateRewardButton() {
+        if (!::rewardButton.isInitialized) return
+        rewardButton.isEnabled = true
+        rewardButton.alpha = 1f
+        rewardButton.text = when {
+            modelName == null -> "▶  OPEN A MODEL TO UNLOCK SCREENSHOT"
+            rewardedAd != null -> "▶  WATCH AD  •  SAVE SCREENSHOT"
+            adLoading -> "LOADING REWARDED AD…"
+            else -> "↻  RELOAD REWARDED AD"
+        }
+    }
+
+    private fun showRewardedAd() {
+        if (modelName == null) {
+            Toast.makeText(this, "Open a 3D model first.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val ad = rewardedAd
+        if (ad == null) {
+            Toast.makeText(this, "Ad is not ready yet. Loading…", Toast.LENGTH_SHORT).show()
+            loadRewardedAd()
+            return
+        }
+        rewardedAd = null
+        updateRewardButton()
+        ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+            override fun onAdDismissedFullScreenContent() {
+                loadRewardedAd()
+            }
+
+            override fun onAdFailedToShowFullScreenContent(error: AdError) {
+                Toast.makeText(this@MainActivity, "Ad could not be shown: ${error.message}", Toast.LENGTH_LONG).show()
+                loadRewardedAd()
+            }
+        }
+        ad.show(this) {
+            Toast.makeText(this, "Reward earned! Saving screenshot…", Toast.LENGTH_SHORT).show()
+            captureScreenshot()
+        }
+    }
+
     private fun captureScreenshot() {
         if (Build.VERSION.SDK_INT < 24) {
             Toast.makeText(this, "Screenshot needs Android 7 or newer", Toast.LENGTH_SHORT).show()
@@ -539,6 +632,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
                         status.text = "LOADED  •  $name"
                         modelBadge.text = "●   $name"
                         emptyHint.visibility = View.GONE
+                        updateRewardButton()
                     } catch (error: Throwable) {
                         status.text = "RENDERER ERROR"
                         Toast.makeText(this, error.message ?: "Model loading failed", Toast.LENGTH_LONG).show()
