@@ -86,6 +86,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
     private var shadowsEnabled = true
     private var modelScale = 1.0f
     private var rotationAngle = 0f
+    private var gridOverlayView: View? = null
     
     private val pickModel = 1201
 
@@ -133,7 +134,6 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         root.addView(header)
 
         // Full toolbar from the reference UI: reset, wireframe, grid, screenshot and fullscreen.
-        var gridOverlayView: View? = null
 
         val stage = FrameLayout(this).apply {
             background = GradientDrawable(
@@ -318,10 +318,11 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         }
         referenceControls.addView(optionToggle("SHADOWS", shadowsEnabled) { enabled ->
             shadowsEnabled = enabled
+            modelViewer?.view?.setShadowingEnabled(enabled)
         }, LinearLayout.LayoutParams(0, dp(36), 1f).apply { rightMargin = dp(4) })
         referenceControls.addView(optionToggle("WIREFRAME", wireframeEnabled) { enabled ->
             wireframeEnabled = enabled
-            Toast.makeText(this, "Wireframe toggle selected", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Wireframe rendering needs a mesh-edge renderer; this switch is not yet connected.", Toast.LENGTH_LONG).show()
         }, LinearLayout.LayoutParams(0, dp(36), 1f).apply { leftMargin = dp(4); rightMargin = dp(4) })
         referenceControls.addView(optionToggle("GRID", gridEnabled) { enabled ->
             gridEnabled = enabled
@@ -406,6 +407,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         )
         indirectLight.intensity = 30_000.0f * lightIntensity
         viewer.scene.setIndirectLight(indirectLight)
+        viewer.view.setShadowingEnabled(shadowsEnabled)
         viewer.scene.setSkybox(makeSkybox(viewer))
         modelViewer = viewer
         // Let Filament's ModelViewer camera manipulator handle drag + pinch gestures.
@@ -515,6 +517,8 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
                 if (extension.isBlank()) {
                     throw IllegalArgumentException("The selected file has no model extension.")
                 }
+                val supportedExtensions = setOf("gltf", "glb", "fbx", "obj", "dae", "stl", "ply", "3ds", "x", "blend", "off", "wrl", "x3d", "md2", "md3", "md5mesh", "bvh")
+                if (extension !in supportedExtensions) throw IllegalArgumentException("Unsupported format: .$extension")
                 val renderBytes = if (extension == "glb" || extension == "gltf") {
                     bytes
                 } else {
