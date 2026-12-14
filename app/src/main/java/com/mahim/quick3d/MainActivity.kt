@@ -102,6 +102,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
 
     private companion object {
         const val ADMOB_APP_ID = "ca-app-pub-7265515878614953~2331825189"
+        const val LIVE_REWARDED_AD_UNIT_ID = "ca-app-pub-7265515878614953/3720928471"
         const val TEST_REWARDED_AD_UNIT_ID = "ca-app-pub-3940256099942544/5224354917"
     }
 
