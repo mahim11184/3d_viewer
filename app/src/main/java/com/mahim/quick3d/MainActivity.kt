@@ -30,13 +30,6 @@ import android.widget.PopupMenu
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
-import com.google.android.gms.ads.AdRequest
-import com.google.android.gms.ads.LoadAdError
-import com.google.android.gms.ads.MobileAds
-import com.google.android.gms.ads.rewarded.RewardedAd
-import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
-import com.google.android.gms.ads.FullScreenContentCallback
-import com.google.android.gms.ads.AdError
 import com.google.android.filament.Filament
 import com.google.android.filament.Skybox
 import com.google.android.filament.utils.KTX1Loader
@@ -91,7 +84,6 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
     private lateinit var studioButton: Button
     private lateinit var optionsButton: Button
     private lateinit var exposureValue: TextView
-    private lateinit var rewardButton: Button
     private var rewardedAd: RewardedAd? = null
     private var adLoading = false
     private var frameRunning = false
@@ -105,14 +97,11 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
     private var modelScale = 1.0f
     private var rotationAngle = 0f
     private var gridOverlayView: View? = null
-    private var rewardedAd: RewardedAd? = null
     private var adsInitialized = false
-    private var auroraUnlocked = false
     private lateinit var rewardButton: Button
 
     private companion object {
         const val ADMOB_APP_ID = "ca-app-pub-7265515878614953~2331825189"
-        const val LIVE_REWARDED_AD_UNIT_ID = "ca-app-pub-7265515878614953/3720928471"
         const val TEST_REWARDED_AD_UNIT_ID = "ca-app-pub-3940256099942544/5224354917"
     }
 
@@ -249,7 +238,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         }
         studioButton = actionButton("☼  BACKGROUND", false).apply {
             setOnClickListener {
-                backgroundPreset = (backgroundPreset + 1) % if (auroraUnlocked) 5 else 4
+                backgroundPreset = (backgroundPreset + 1) % 4
                 updateStudioLighting()
                 text = "☼  " + backgroundName()
             }
@@ -366,12 +355,6 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         }, LinearLayout.LayoutParams(0, dp(36), 1f).apply { leftMargin = dp(4) })
         inspector.addView(referenceControls)
 
-        rewardButton = actionButton("▶  WATCH AD • UNLOCK AURORA", true).apply {
-            setOnClickListener { showRewardedAd() }
-        }
-        inspector.addView(rewardButton, LinearLayout.LayoutParams(-1, dp(42)).apply {
-            topMargin = dp(8)
-        })
         rewardButton = actionButton("▶  WATCH AD  •  SAVE SCREENSHOT", true).apply {
             setOnClickListener { showRewardedAd() }
         }
@@ -440,23 +423,36 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
     }
 
     private fun loadRewardedAd() {
-        if (!adsInitialized || rewardedAd != null || isFinishing) return
+        if (!adsInitialized || adLoading || rewardedAd != null || isFinishing || isDestroyed) return
+        adLoading = true
+        runOnUiThread {
+            if (::rewardButton.isInitialized) {
+                rewardButton.text = "LOADING REWARDED AD…"
+                rewardButton.isEnabled = false
+            }
+        }
         RewardedAd.load(
             AdRequest.Builder(rewardedAdUnitId).build(),
             object : AdLoadCallback<RewardedAd> {
                 override fun onAdLoaded(ad: RewardedAd) {
+                    adLoading = false
                     rewardedAd = ad
                     runOnUiThread {
-                        if (!auroraUnlocked) rewardButton.text = "▶  WATCH AD • UNLOCK AURORA"
-                        rewardButton.isEnabled = true
+                        if (::rewardButton.isInitialized) {
+                            rewardButton.text = "▶  WATCH AD  •  SAVE SCREENSHOT"
+                            rewardButton.isEnabled = true
+                        }
                     }
                 }
 
                 override fun onAdFailedToLoad(adError: LoadAdError) {
+                    adLoading = false
                     rewardedAd = null
                     runOnUiThread {
-                        if (!auroraUnlocked) rewardButton.text = "RETRY AD • UNLOCK AURORA"
-                        rewardButton.isEnabled = true
+                        if (::rewardButton.isInitialized) {
+                            rewardButton.text = "↻  RETRY REWARDED AD"
+                            rewardButton.isEnabled = true
+                        }
                     }
                 }
             }
@@ -464,16 +460,14 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
     }
 
     private fun showRewardedAd() {
-        if (auroraUnlocked) {
-            Toast.makeText(this, "Aurora studio background is already unlocked.", Toast.LENGTH_SHORT).show()
+        if (modelName == null) {
+            Toast.makeText(this, "Open a 3D model first.", Toast.LENGTH_SHORT).show()
             return
         }
         val ad = rewardedAd
         if (ad == null) {
-            rewardButton.text = "LOADING REWARDED AD…"
-            rewardButton.isEnabled = false
+            Toast.makeText(this, "The ad is not ready yet. Loading…", Toast.LENGTH_SHORT).show()
             loadRewardedAd()
-            Toast.makeText(this, "The ad is not ready yet. Try again shortly.", Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -492,13 +486,8 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         }
         ad.show(this) {
             runOnUiThread {
-                auroraUnlocked = true
-                backgroundPreset = 4
-                studioButton.text = "☼  AURORA"
-                rewardButton.text = "✓  AURORA UNLOCKED"
-                rewardButton.isEnabled = false
-                updateStudioLighting()
-                Toast.makeText(this, "Reward earned! Aurora background unlocked.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "Reward earned! Saving screenshot…", Toast.LENGTH_SHORT).show()
+                captureScreenshot()
             }
         }
     }
@@ -558,7 +547,6 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         1 -> "DAYLIGHT"
         2 -> "MIDNIGHT"
         3 -> "SUNSET"
-        4 -> "AURORA"
         else -> "STUDIO"
     }
 
@@ -567,7 +555,6 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
             1 -> floatArrayOf(0.88f, 0.92f, 0.97f, 1f)
             2 -> floatArrayOf(0.035f, 0.045f, 0.075f, 1f)
             3 -> floatArrayOf(0.34f, 0.20f, 0.24f, 1f)
-            4 -> floatArrayOf(0.10f, 0.34f, 0.42f, 1f)
             else -> floatArrayOf(0.72f, 0.82f, 0.94f, 1f)
         }
         return Skybox.Builder().color(color).build(viewer.engine)
@@ -593,91 +580,11 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
             menu.add("Background: Sunset").setOnMenuItemClickListener {
                 backgroundPreset = 3; studioButton.text = "☼  SUNSET"; updateStudioLighting(); true
             }
-            if (auroraUnlocked) {
-                menu.add("Background: Aurora").setOnMenuItemClickListener {
-                    backgroundPreset = 4; studioButton.text = "☼  AURORA"; updateStudioLighting(); true
-                }
-            }
             menu.add("Reset view").setOnMenuItemClickListener { resetCamera(); true }
             show()
         }
     }
 
-
-    private fun initializeAds() {
-        // Debug builds use Google's official test unit. The live unit is only used by release builds.
-        MobileAds.initialize(this) {
-            loadRewardedAd()
-        }
-    }
-
-    private fun rewardedAdUnitId(): String =
-        if (BuildConfig.DEBUG) "ca-app-pub-3940256099942544/5224354917"
-        else "ca-app-pub-7265515878614953/3720928471"
-
-    private fun loadRewardedAd() {
-        if (adLoading || isFinishing || isDestroyed) return
-        adLoading = true
-        RewardedAd.load(
-            this,
-            rewardedAdUnitId(),
-            AdRequest.Builder().build(),
-            object : RewardedAdLoadCallback() {
-                override fun onAdLoaded(ad: RewardedAd) {
-                    adLoading = false
-                    rewardedAd = ad
-                    updateRewardButton()
-                }
-
-                override fun onAdFailedToLoad(error: LoadAdError) {
-                    adLoading = false
-                    rewardedAd = null
-                    updateRewardButton()
-                }
-            }
-        )
-    }
-
-    private fun updateRewardButton() {
-        if (!::rewardButton.isInitialized) return
-        rewardButton.isEnabled = true
-        rewardButton.alpha = 1f
-        rewardButton.text = when {
-            modelName == null -> "▶  OPEN A MODEL TO UNLOCK SCREENSHOT"
-            rewardedAd != null -> "▶  WATCH AD  •  SAVE SCREENSHOT"
-            adLoading -> "LOADING REWARDED AD…"
-            else -> "↻  RELOAD REWARDED AD"
-        }
-    }
-
-    private fun showRewardedAd() {
-        if (modelName == null) {
-            Toast.makeText(this, "Open a 3D model first.", Toast.LENGTH_SHORT).show()
-            return
-        }
-        val ad = rewardedAd
-        if (ad == null) {
-            Toast.makeText(this, "Ad is not ready yet. Loading…", Toast.LENGTH_SHORT).show()
-            loadRewardedAd()
-            return
-        }
-        rewardedAd = null
-        updateRewardButton()
-        ad.fullScreenContentCallback = object : FullScreenContentCallback() {
-            override fun onAdDismissedFullScreenContent() {
-                loadRewardedAd()
-            }
-
-            override fun onAdFailedToShowFullScreenContent(error: AdError) {
-                Toast.makeText(this@MainActivity, "Ad could not be shown: ${error.message}", Toast.LENGTH_LONG).show()
-                loadRewardedAd()
-            }
-        }
-        ad.show(this) {
-            Toast.makeText(this, "Reward earned! Saving screenshot…", Toast.LENGTH_SHORT).show()
-            captureScreenshot()
-        }
-    }
 
     private fun captureScreenshot() {
         if (Build.VERSION.SDK_INT < 24) {
