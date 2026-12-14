@@ -76,7 +76,7 @@ jobs:
       - name: Install Android NDK and CMake
         run: sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
 
-      - name: Build one APK (ARMv7 + ARM64 libraries)
+      - name: Build one APK (ARM64 libraries only)
         run: gradle --no-daemon :app:assembleDebug
 
       - name: Prepare single APK artifact
