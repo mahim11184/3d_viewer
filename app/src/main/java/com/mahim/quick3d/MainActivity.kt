@@ -72,7 +72,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
     private lateinit var status: TextView
     private lateinit var modelBadge: TextView
     private lateinit var emptyHint: LinearLayout
-    private lateinit var rotateButton: Button
+    private lateinit var openFileButton: Button
     private lateinit var studioButton: Button
     private lateinit var optionsButton: Button
     private lateinit var exposureValue: TextView
@@ -84,7 +84,6 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
     private var wireframeEnabled = false
     private var gridEnabled = true
     private var shadowsEnabled = true
-    private var fullscreenEnabled = false
     private var modelScale = 1.0f
     private var rotationAngle = 0f
     
@@ -135,43 +134,6 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
 
         // Full toolbar from the reference UI: reset, wireframe, grid, screenshot and fullscreen.
         var gridOverlayView: View? = null
-        var inspectorView: View? = null
-        val toolbar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(2), 0, dp(10))
-        }
-        fun toolbarAction(title: String, onClick: () -> Unit): Button =
-            actionButton(title, false).apply {
-                textSize = 10f
-                setOnClickListener { onClick() }
-            }
-        val resetAction = toolbarAction("◎  RESET") { resetCamera() }
-        lateinit var wireAction: Button
-        wireAction = toolbarAction("◇  WIREFRAME") {
-            wireframeEnabled = !wireframeEnabled
-            wireAction.text = if (wireframeEnabled) "◆  WIREFRAME" else "◇  WIREFRAME"
-            Toast.makeText(this, if (wireframeEnabled) "Wireframe mode selected" else "Wireframe mode off", Toast.LENGTH_SHORT).show()
-        }
-        lateinit var gridAction: Button
-        gridAction = toolbarAction("▦  GRID") {
-            gridEnabled = !gridEnabled
-            gridAction.text = if (gridEnabled) "▦  GRID ON" else "▦  GRID OFF"
-        }
-        val screenshotAction = toolbarAction("▣  SHOT") { captureScreenshot() }
-        val fullAction = toolbarAction("⛶") {
-            fullscreenEnabled = !fullscreenEnabled
-            header.visibility = if (fullscreenEnabled) View.GONE else View.VISIBLE
-            toolbar.visibility = if (fullscreenEnabled) View.GONE else View.VISIBLE
-            inspectorView?.visibility = if (fullscreenEnabled) View.GONE else View.VISIBLE
-            status.visibility = if (fullscreenEnabled) View.GONE else View.VISIBLE
-        }
-        listOf(resetAction, wireAction, gridAction, screenshotAction, fullAction).forEachIndexed { index, button ->
-            toolbar.addView(button, LinearLayout.LayoutParams(0, dp(38), if (index == 4) 0.55f else 1f).apply {
-                if (index > 0) leftMargin = dp(4)
-            })
-        }
-        root.addView(toolbar)
 
         val stage = FrameLayout(this).apply {
             background = GradientDrawable(
@@ -188,11 +150,6 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         val gridOverlay = GridOverlay(this).apply { visibility = if (gridEnabled) View.VISIBLE else View.GONE }
         gridOverlayView = gridOverlay
         stage.addView(gridOverlay, FrameLayout.LayoutParams(-1, -1))
-        gridAction.setOnClickListener {
-            gridEnabled = !gridEnabled
-            gridOverlayView?.visibility = if (gridEnabled) View.VISIBLE else View.GONE
-            gridAction.text = if (gridEnabled) "▦  GRID ON" else "▦  GRID OFF"
-        }
 
         modelBadge = label("●   NO MODEL LOADED", 11f, ink, true).apply {
             setPadding(dp(12), dp(9), dp(12), dp(9))
@@ -220,6 +177,9 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
                 setPadding(0, dp(6), 0, 0)
             })
             addView(label("Open a model to get started", 11f, muted, false))
+            addView(actionButton("＋  ADD FILE", true).apply {
+                setOnClickListener { openModelPicker() }
+            }, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(10) })
         }
         stage.addView(emptyHint, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
             setMargins(dp(14), 0, dp(14), dp(18))
@@ -248,9 +208,8 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, dp(10), 0, dp(8))
         }
-        rotateButton = actionButton("↻  DRAG TO ROTATE", false).apply {
-            isClickable = false
-            alpha = 1f
+        openFileButton = actionButton("＋  OPEN FILE", false).apply {
+            setOnClickListener { openModelPicker() }
         }
         studioButton = actionButton("☼  BACKGROUND", false).apply {
             setOnClickListener {
@@ -259,7 +218,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
                 text = "☼  " + backgroundName()
             }
         }
-        toggles.addView(rotateButton, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+        toggles.addView(openFileButton, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
             rightMargin = dp(6)
         })
         toggles.addView(studioButton, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
