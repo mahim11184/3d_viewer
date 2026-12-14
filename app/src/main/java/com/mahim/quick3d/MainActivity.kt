@@ -408,9 +408,10 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         viewer.scene.setIndirectLight(indirectLight)
         viewer.scene.setSkybox(makeSkybox(viewer))
         modelViewer = viewer
+        // Let Filament's ModelViewer camera manipulator handle drag + pinch gestures.
+        // Return its result instead of consuming every event unconditionally.
         surfaceView.setOnTouchListener { _, event: MotionEvent ->
             viewer.onTouchEvent(event)
-            true
         }
         if (!frameRunning) {
             frameRunning = true
@@ -559,19 +560,9 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         try {
             val viewer = modelViewer
             if (viewer != null) {
-                val asset = viewer.asset
-                if (asset != null) {
-                    if (autoRotate) rotationAngle = (rotationAngle + 0.45f) % 360f
-                    val tm = viewer.engine.transformManager
-                    val rootInstance = tm.getInstance(asset.root)
-                    if (rootInstance != 0) {
-                        val transform = FloatArray(16)
-                        android.opengl.Matrix.setIdentityM(transform, 0)
-                        android.opengl.Matrix.scaleM(transform, 0, modelScale, modelScale, modelScale)
-                        android.opengl.Matrix.rotateM(transform, 0, rotationAngle, 0f, 1f, 0f)
-                        tm.setTransform(rootInstance, transform)
-                    }
-                }
+                // Do not rewrite the model root transform every frame.
+                // ModelViewer's camera manipulator owns orbit and pinch-to-zoom;
+                // replacing the root matrix here can fight model framing and controls.
                 viewer.render(frameTimeNanos)
             }
             Choreographer.getInstance().postFrameCallback(this)
