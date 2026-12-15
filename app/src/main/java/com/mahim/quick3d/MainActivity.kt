@@ -460,6 +460,28 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         )
     }
 
+    private fun updateRewardButton() {
+        if (!::rewardButton.isInitialized) return
+        when {
+            modelName == null -> {
+                rewardButton.text = "OPEN A MODEL TO USE REWARD"
+                rewardButton.isEnabled = false
+            }
+            adLoading -> {
+                rewardButton.text = "LOADING REWARDED AD…"
+                rewardButton.isEnabled = false
+            }
+            rewardedAd != null -> {
+                rewardButton.text = "▶  WATCH AD  •  SAVE SCREENSHOT"
+                rewardButton.isEnabled = true
+            }
+            else -> {
+                rewardButton.text = "↻  RETRY REWARDED AD"
+                rewardButton.isEnabled = true
+            }
+        }
+    }
+
     private fun showRewardedAd() {
         if (modelName == null) {
             Toast.makeText(this, "Open a 3D model first.", Toast.LENGTH_SHORT).show()
@@ -536,6 +558,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         // Return its result instead of consuming every event unconditionally.
         surfaceView.setOnTouchListener { _, event: MotionEvent ->
             viewer.onTouchEvent(event)
+            true
         }
         if (!frameRunning) {
             frameRunning = true
