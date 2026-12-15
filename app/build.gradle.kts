@@ -23,7 +23,9 @@ android {
         // C++ compiler flags belong to the defaultConfig CMake options.
         externalNativeBuild {
             cmake {
-                cppFlags += listOf("-std=c++17", "-fexceptions", "-frtti")
+                cppFlags += listOf("-std=c++17", "-fexceptions", "-frtti", "-Os", "-g0", "-ffunction-sections", "-fdata-sections")
+                // Remove unused native sections and symbol tables from the final .so files.
+                linkerFlags += listOf("-Wl,--gc-sections", "-Wl,--strip-all")
             }
         }
 
