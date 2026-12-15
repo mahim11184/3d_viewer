@@ -1,5 +1,13 @@
 cmake_minimum_required(VERSION 3.22.1)
 project(quick3d_importer LANGUAGES C CXX)
+
+# Keep native code compact even in the debug APK distributed by Actions.
+# --strip-all removes non-runtime symbols; JNI exports remain available.
+if(ANDROID)
+    add_compile_options(-Os -g0 -ffunction-sections -fdata-sections)
+    add_link_options(-Wl,--gc-sections -Wl,--strip-all)
+endif()
+
 include(FetchContent)
 
 # Android's bionic libc does not expose the glibc *64 stdio functions used by
